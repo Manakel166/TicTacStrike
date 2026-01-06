@@ -1,0 +1,770 @@
+import {
+  Container,
+  Graphics,
+  PixiRef,
+  Sprite,
+  Stage,
+  Text,
+  useApp,
+  useTick,
+} from "@pixi/react"
+import { Texture, TextStyle } from "pixi.js"
+import { useEffect, useRef, useState } from "react"
+import { PlayerId } from "rune-sdk"
+
+import selectSoundAudio from "./assets/select.wav"
+import locustBlue from "./assets/Locust LCT-3M_BLUE.png"
+import locustGreen from "./assets/Locust LCT-3M_GREEN.png"
+import waspBlue from "./assets/Wasp WSP-3W_BLUE.png"
+import waspGreen from "./assets/Wasp WSP-3W_GREEN.png"
+import xSvg from "./assets/x.svg"
+import oSvg from "./assets/o.svg"
+import { GameState } from "./logic.ts"
+
+const selectSound = new Audio(selectSoundAudio)
+
+function App() {
+  const [game, setGame] = useState<GameState>()
+  const [yourPlayerId, setYourPlayerId] = useState<PlayerId | undefined>()
+  const [unhandledRejection, setUnhandledRejection] = useState<string | null>(null)
+
+  useEffect(() => {
+    Rune.initClient({
+      onChange: ({ game, action, yourPlayerId }) => {
+        setGame(game)
+        setYourPlayerId(yourPlayerId)
+
+        if (action && action.name === "movePlayer") selectSound.play()
+      },
+    })
+  }, [])
+
+  // Global listener to capture unhandled promise rejections and show a small debug banner
+  useEffect(() => {
+    const onUnhandled = (e: PromiseRejectionEvent) => {
+      // Log as much as possible to the console for debugging
+      console.error("Unhandled promise rejection:", e.reason, e)
+      try {
+        const msg =
+          typeof e.reason === "string"
+            ? e.reason
+            : e.reason && (e.reason.message || JSON.stringify(e.reason))
+        setUnhandledRejection(msg ? String(msg) : "Unknown rejection")
+      } catch {
+        setUnhandledRejection(String(e.reason))
+      }
+    }
+
+    window.addEventListener("unhandledrejection", onUnhandled as EventListener)
+    return () =>
+      window.removeEventListener("unhandledrejection", onUnhandled as EventListener)
+  }, [])
+
+  if (!game) {
+    // Rune only shows your game after an onChange() so no need for loading screen
+    return
+  }
+
+  const { currentTurn, playerIds, playerState, currentPhase, turnNumber } = game
+
+  // Determine the first player of the movement phase
+  const getFirstPlayer = () => {
+    if (currentPhase === "movement" && game.tacticWinner) {
+      const loser =
+        game.tacticWinner === playerIds[0] ? playerIds[1] : playerIds[0]
+      return Rune.getPlayerInfo(loser).displayName
+    }
+    return null
+  }
+
+  return (
+    <>
+      <div id="phaseInfo">
+        <span>
+          Turn {turnNumber}/8 -{" "}
+          {currentPhase === "tactics"
+            ? "Tactics Phase"
+            : currentPhase === "movement"
+              ? "Movement Phase"
+              : currentPhase === "shooting"
+                ? "Shooting Phase"
+                : "Victory Check"}
+        </span>
+        {currentPhase === "movement" && getFirstPlayer() && (
+          <span> - {getFirstPlayer()} starts</span>
+        )}
+        {currentPhase === "shooting" && game.currentShootingUnit && (
+          <span>
+            {" "}
+            -{" "}
+            {game.currentShootingUnit.startsWith("p1")
+              ? Rune.getPlayerInfo(playerIds[0]).displayName
+              : Rune.getPlayerInfo(playerIds[1]).displayName}{" "}
+            shooting
+          </span>
+        )}
+      </div>
+      <div id="board">
+        <Stage options={{ backgroundAlpha: 0 }}>
+          <Board yourPlayerId={yourPlayerId} game={game} />
+        </Stage>
+      </div>
+      {currentPhase === "deployment" && (
+        <div id="deploymentPhase">
+          <p>Unit Deployment (Select 1-4 units)</p>
+          {playerIds.map((playerId) => (
+            <div key={playerId} style={{ marginBottom: "1vw" }}>
+              <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>
+              {yourPlayerId === playerId && (
+                <div style={{ marginTop: "0.5vw" }}>
+                  <div style={{ marginBottom: "0.5vw" }}>
+                    <button
+                      onClick={() => Rune.actions.addUnitToRoster("Locust LCT-3M")}
+                    >
+                      Add Locust LCT-3M
+                    </button>
+                    <button onClick={() => Rune.actions.addUnitToRoster("Wasp WSP-3W")}>
+                      Add Wasp WSP-3W
+                    </button>
+                  </div>
+                  <div style={{ marginBottom: "0.5vw" }}>
+                    <p>
+                      Your Roster (
+                      {game.deploymentRoster?.[playerId]?.length || 0}/4):
+                    </p>
+                    {game.deploymentRoster?.[playerId]?.map((unit, idx) => (
+                      <div key={idx} style={{ marginBottom: "0.3vw" }}>
+                        {unit}
+                        {game.deploymentRoster![playerId].length > 1 && (
+                          <button
+                            onClick={() =>
+                              Rune.actions.removeUnitFromRoster(idx)
+                            }
+                            style={{ marginLeft: "0.5vw" }}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {game.deploymentRoster?.[playerId] &&
+                    game.deploymentRoster[playerId].length >= 1 &&
+                    !game.deploymentConfirmed?.[playerId] && (
+                      <button onClick={() => Rune.actions.confirmDeployment()}>
+                        Confirm Roster
+                      </button>
+                    )}
+                  {game.deploymentConfirmed?.[playerId] && (
+                    <p style={{ color: "gold" }}>
+                      ✓ Ready with {game.deploymentRoster?.[playerId]?.length}{" "}
+                      unit(s)
+                    </p>
+                  )}
+                </div>
+              )}
+              {yourPlayerId !== playerId &&
+                game.deploymentConfirmed?.[playerId] && (
+                  <p style={{ color: "gold" }}>
+                    ✓ Ready with {game.deploymentRoster?.[playerId]?.length}{" "}
+                    unit(s)
+                  </p>
+                )}
+            </div>
+          ))}
+        </div>
+      )}
+      {currentPhase === "tactics" && (
+        <div id="tacticPhase">
+          <p>Rolling for tactics...</p>
+          {playerIds.map((playerId) => (
+            <div key={playerId}>
+              <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>:{" "}
+              {game.tacticPhaseRolls?.[playerId]
+                ? game.tacticPhaseRolls[playerId]
+                : "waiting..."}
+            </div>
+          ))}
+          {game.tacticWinner && (
+            <p>
+              <strong>
+                {Rune.getPlayerInfo(game.tacticWinner).displayName}
+              </strong>{" "}
+              wins tactics and plays second!
+            </p>
+          )}
+          {yourPlayerId && !game.tacticPhaseRolls?.[yourPlayerId] && (
+            <button
+              onClick={() => {
+                const roll =
+                  Math.floor(Math.random() * 6) +
+                  1 +
+                  Math.floor(Math.random() * 6) +
+                  1
+                Rune.actions.rollTactics(roll)
+              }}
+            >
+              Roll Tactics
+            </button>
+          )}
+        </div>
+      )}
+      {currentPhase === "movement" && (
+        <div id="movementPhase">
+          <p>Movement Phase</p>
+          <p>
+            Current Unit: <strong>{currentTurn}</strong>
+          </p>
+          <p>
+            Moves Left: <strong>{game.movesLeftThisTurn}</strong>
+          </p>
+          {yourPlayerId &&
+            ((currentTurn.startsWith("p1") && yourPlayerId === playerIds[0]) ||
+              (currentTurn.startsWith("p2") &&
+                yourPlayerId === playerIds[1])) && (
+              <button onClick={() => Rune.actions.endTurn()}>End Move</button>
+            )}
+        </div>
+      )}
+      {currentPhase === "shooting" && (
+        <div id="shootingPhase">
+          <p>Shooting Phase</p>
+          {game.currentShootingUnit && (
+            <>
+              <p>
+                Current shooter:{" "}
+                <strong>
+                  {game.currentShootingUnit.startsWith("p1")
+                    ? game.unitTypes[playerIds[0]][
+                        game.currentShootingUnit.endsWith("_unit1") ? 0 : 1
+                      ].name
+                    : game.unitTypes[playerIds[1]][
+                        game.currentShootingUnit.endsWith("_unit1") ? 0 : 1
+                      ].name}
+                </strong>
+              </p>
+              {yourPlayerId &&
+                ((game.currentShootingUnit.startsWith("p1") &&
+                  yourPlayerId === playerIds[0]) ||
+                  (game.currentShootingUnit.startsWith("p2") &&
+                    yourPlayerId === playerIds[1])) && (
+                  <>
+                    {game.availableTargets &&
+                    game.availableTargets.length > 1 ? (
+                      <>
+                        <p>Choose target:</p>
+                        <div>
+                          {game.availableTargets.map((target) => (
+                            <button
+                              key={target.unitKey}
+                              onClick={() =>
+                                Rune.actions.shootTarget(target.unitKey)
+                              }
+                            >
+                              {target.unitName} (Range: {target.distance})
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <button onClick={() => Rune.actions.shootTarget("")}>
+                        Shoot at closest enemy
+                      </button>
+                    )}
+                  </>
+                )}
+            </>
+          )}
+        </div>
+      )}
+      {currentPhase === "victoryCheck" && (
+        <div id="victoryCheckPhase">
+          <p>Checking for victory conditions...</p>
+          {game.victoryConditionsMet && (
+            <div>
+              {game.victoryConditionsMet.p1InCorner && (
+                <p style={{ color: "gold" }}>
+                  ✓ {Rune.getPlayerInfo(playerIds[0]).displayName}
+                  {" has a unit in the opposing corner!"}
+                </p>
+              )}
+              {game.victoryConditionsMet.p2InCorner && (
+                <p style={{ color: "gold" }}>
+                  ✓ {Rune.getPlayerInfo(playerIds[1]).displayName}
+                  {" has a unit in the opposing corner!"}
+                </p>
+              )}
+              {game.victoryConditionsMet.p1AllDead && (
+                <p style={{ color: "red" }}>
+                  ✗ All units of {Rune.getPlayerInfo(playerIds[0]).displayName}
+                  {" are destroyed!"}
+                </p>
+              )}
+              {game.victoryConditionsMet.p2AllDead && (
+                <p style={{ color: "red" }}>
+                  ✗ All units of {Rune.getPlayerInfo(playerIds[1]).displayName}
+                  {" are destroyed!"}
+                </p>
+              )}
+              {game.victoryConditionsMet.turnLimitReached && (
+                <p style={{ color: "orange" }}>
+                  ⚠ Maximum turn limit (8 turns) reached - Draw!
+                </p>
+              )}
+              {!game.victoryConditionsMet.p1InCorner &&
+                !game.victoryConditionsMet.p2InCorner &&
+                !game.victoryConditionsMet.p1AllDead &&
+                !game.victoryConditionsMet.p2AllDead &&
+                !game.victoryConditionsMet.turnLimitReached && (
+                  <p>No victory condition met. Starting new turn...</p>
+                )}
+            </div>
+          )}
+          <div>
+            {playerIds.map((p) => (
+              <div key={p}>
+                <strong>{Rune.getPlayerInfo(p).displayName}</strong>:{" "}
+                {game.victoryCheckConfirmed?.[p] ? "✓ Ready" : "waiting..."}
+              </div>
+            ))}
+          </div>
+          {yourPlayerId && !game.victoryCheckConfirmed?.[yourPlayerId] && (
+            <button onClick={() => Rune.actions.checkVictory()}>
+              Continue
+            </button>
+          )}
+        </div>
+      )}
+      {game.lastCombatMessage && (
+        <div id="combatMessage">
+          <p>
+            <strong>{game.lastCombatMessage.attacker}</strong> (Unit{" "}
+            {game.lastCombatMessage.attackerUnitIndex}) fires at{" "}
+            <strong>{game.lastCombatMessage.target}</strong> (Unit{" "}
+            {game.lastCombatMessage.targetUnitIndex}) at{" "}
+            {game.lastCombatMessage.range} range
+            <br />
+            Roll: <strong>{game.lastCombatMessage.shotRoll}</strong> vs
+            Difficulty: <strong>{game.lastCombatMessage.shotDifficulty}</strong>
+            {game.lastCombatMessage.isHit ? (
+              <>
+                {" "}
+                <span style={{ color: "green" }}>HIT!</span>
+                <br />
+                Inflicts{" "}
+                <strong>{game.lastCombatMessage.totalDamage} damage</strong> (
+                {game.lastCombatMessage.armorDamage} armor,{" "}
+                {game.lastCombatMessage.hpDamage} HP)
+              </>
+            ) : (
+              <span style={{ color: "red" }}> MISS!</span>
+            )}
+          </p>
+        </div>
+      )}
+      <ul id="playersSection">
+        {playerIds.map((playerId, index) => {
+          const player = Rune.getPlayerInfo(playerId)
+          const isCurrentPlayer = currentTurn.startsWith(
+            index === 0 ? "p1" : "p2"
+          )
+          const isUnit1 = currentTurn.endsWith("_unit1")
+
+          return (
+            <li
+              key={playerId}
+              data-player={index.toString()}
+              data-your-turn={String(
+                isCurrentPlayer && playerId === yourPlayerId
+              )}
+            >
+              <div>
+                <img src={player.avatarUrl} />
+                <div className={`player-marker ${index === 0 ? 'blue' : 'green'}`}>
+                  {index === 0 ? "Blue" : "Green"}
+                </div>
+              </div>
+              <span>
+                {player.displayName}
+                {player.playerId === yourPlayerId && (
+                  <span>
+                    <br />
+                    {Rune.t("(You)")}
+                  </span>
+                )}
+              </span>
+              <div>
+                Current Token:{" "}
+                {isCurrentPlayer
+                  ? isUnit1
+                    ? game.unitTypes[playerId][0].name
+                    : game.unitTypes[playerId][1].name
+                  : "-"}
+              </div>
+              <div
+                style={{
+                  color: playerState[playerId].unit1.isDestroyed
+                    ? "red"
+                    : "inherit",
+                }}
+              >
+                {game.unitTypes[playerId][0].name} - Armor:{" "}
+                {playerState[playerId].unit1.currentArmor} | HP:{" "}
+                {playerState[playerId].unit1.currentHitPoints}
+                {playerState[playerId].unit1.isDestroyed && " (DESTROYED)"}
+              </div>
+              <div
+                style={{
+                  color: playerState[playerId].unit2.isDestroyed
+                    ? "red"
+                    : "inherit",
+                }}
+              >
+                {game.unitTypes[playerId][1].name} - Armor:{" "}
+                {playerState[playerId].unit2.currentArmor} | HP:{" "}
+                {playerState[playerId].unit2.currentHitPoints}
+                {playerState[playerId].unit2.isDestroyed && " (DESTROYED)"}
+              </div>
+              <div>
+                Moves left: {isCurrentPlayer ? game.movesLeftThisTurn : "-"}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+type BoardProps = {
+  yourPlayerId?: PlayerId
+  game?: GameState
+}
+
+export function Board({ yourPlayerId, game }: BoardProps) {
+  const app = useApp()
+  app.resizeTo = document.getElementById("board") as HTMLElement
+
+  if (!game) {
+    return null
+  }
+
+  const { currentTurn, playerIds, playerState } = game
+
+  // Asset map to resolve unit images (player 0 -> index 0 (blue), player 1 -> index 1 (green))
+  const assetMap: { [key: string]: [string, string] } = {
+    "Locust LCT-3M": [locustBlue, locustGreen],
+    "Wasp WSP-3W": [waspBlue, waspGreen],
+  }
+
+  const isPlayer1Turn = currentTurn.startsWith("p1")
+  const currentPlayerId = isPlayer1Turn ? playerIds[0] : playerIds[1]
+  const canMove = currentPlayerId === yourPlayerId
+  const showHighlights = true
+  const gridCols = 10
+  const gridRows = 15
+  const cellWidth = app.view.width / devicePixelRatio / gridCols
+  const cellHeight = app.view.height / devicePixelRatio / gridRows
+
+  // Calculate distance between two cells
+  const getDistance = (fromIndex: number, toIndex: number): number => {
+    const fromRow = Math.floor(fromIndex / gridCols)
+    const fromCol = fromIndex % gridCols
+    const toRow = Math.floor(toIndex / gridCols)
+    const toCol = toIndex % gridCols
+    return Math.max(Math.abs(fromRow - toRow), Math.abs(fromCol - toCol))
+  }
+
+  // Get current active token position
+  const isUnit1 = currentTurn.endsWith("_unit1")
+  const currentTokenState = isUnit1
+    ? playerState[currentPlayerId].unit1
+    : playerState[currentPlayerId].unit2
+  const currentPlayerPos = currentTokenState.position
+
+  return (
+    <>
+      {Array.from({ length: gridCols * gridRows }, (_, index) => {
+        const x = index % gridCols
+        const y = Math.floor(index / gridCols)
+
+        // Check which tokens are on this cell
+        const tokensOnCell: Array<{ playerId: PlayerId; unitIndex: 1 | 2 }> = []
+        for (const playerId of playerIds) {
+          if (playerState[playerId].unit1.position === index) {
+            tokensOnCell.push({ playerId, unitIndex: 1 })
+          }
+          if (playerState[playerId].unit2.position === index) {
+            tokensOnCell.push({ playerId, unitIndex: 2 })
+          }
+        }
+
+        const isTree = game.treeCells.includes(index)
+
+        if (tokensOnCell.length > 0) {
+          // Render tokens on this cell
+          return (
+            <Container key={index} x={x * cellWidth} y={y * cellHeight}>
+              {isTree && <Tree />}
+              {tokensOnCell.map((token, i) => {
+                const playerIndex = playerIds.indexOf(token.playerId)
+                const tokenType = token.unitIndex === 2 ? "2" : "1"
+                const tokenState =
+                  token.unitIndex === 2
+                    ? playerState[token.playerId].unit2
+                    : playerState[token.playerId].unit1
+                const isDestroyed = tokenState.isDestroyed
+
+                // Determine unit type name and map to asset base name
+                const unitCode = game.unitTypes[token.playerId][
+                  token.unitIndex - 1
+                ].name
+                // Resolve image from assetMap if available; use generic during deployment
+                const imageFile =
+                  game.currentPhase === "deployment"
+                    ? undefined
+                    : assetMap[unitCode]
+                    ? assetMap[unitCode][playerIndex]
+                    : undefined
+
+                return (
+                  <Container key={`${token.playerId}-${token.unitIndex}`}>
+                    {isDestroyed && (
+                      <Graphics
+                        draw={(g) => {
+                          g.beginFill(0xff0000, 0.4)
+                          const size =
+                            app.view.width / devicePixelRatio / gridCols
+                          g.drawRect(0, 0, size, size)
+                          g.endFill()
+                        }}
+                      />
+                    )}
+                    <PlayerPosition
+                      playerIndex={playerIndex}
+                      tokenType={tokenType}
+                      image={imageFile}
+                      offsetX={i * 10}
+                      opacity={isDestroyed ? 0.5 : 1}
+                    />
+                  </Container>
+                )
+              })}
+            </Container>
+          )
+        }
+
+        // Determine highlight color based on range from current player
+        let rangeColor: string | null = null
+        if (showHighlights) {
+          const distance = getDistance(currentPlayerPos, index)
+          if (distance >= 1 && distance <= 2) {
+            rangeColor = "#00aa00" // Green for short range
+          } else if (distance >= 3 && distance <= 5) {
+            rangeColor = "#aaaa00" // Yellow for medium range
+          } else if (distance >= 6 && distance <= 8) {
+            rangeColor = "#ff8800" // Orange for long range
+          }
+        }
+
+        return (
+          <Container key={index} x={x * cellWidth} y={y * cellHeight}>
+            {isTree && <Tree />}
+            <EmptySpace
+              canMove={canMove}
+              rangeColor={rangeColor}
+              onpointerdown={() => Rune.actions.movePlayer(index)}
+            />
+          </Container>
+        )
+      })}
+      <Grid />
+    </>
+  )
+}
+
+function Grid() {
+  const app = useApp()
+
+  const width = app.view.width / devicePixelRatio
+  const height = app.view.height / devicePixelRatio
+  const gridCols = 10
+  const gridRows = 15
+
+  return (
+    <Graphics
+      draw={(g) => {
+        g.lineStyle(4, 0x555555)
+
+        for (let i = 1; i < gridCols; i++) {
+          g.moveTo((i * width) / gridCols, 0)
+          g.lineTo((i * width) / gridCols, height)
+        }
+        for (let i = 1; i < gridRows; i++) {
+          g.moveTo(0, (i * height) / gridRows)
+          g.lineTo(width, (i * height) / gridRows)
+        }
+      }}
+    />
+  )
+}
+
+type PlayerPositionProps = {
+  playerIndex: number
+  tokenType: string
+  image?: string
+  offsetX?: number
+  opacity?: number
+}
+
+function PlayerPosition({
+  playerIndex,
+  tokenType,
+  image,
+  offsetX = 0,
+  opacity = 1,
+}: PlayerPositionProps) {
+  const app = useApp()
+  const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
+  const symbolRef = useRef<PixiRef<typeof Sprite>>(null)
+  const gridSize = 10
+  const width = app.view.width / devicePixelRatio / gridSize
+  const symbolSize = width * 0.35
+
+  useTick((delta) => {
+    if (spriteRef.current) {
+      if (spriteRef.current.width < width * 0.5) {
+        spriteRef.current.width += delta * 5
+        spriteRef.current.height += delta * 5
+      }
+    }
+    if (symbolRef.current) {
+      if (symbolRef.current.width < symbolSize) {
+        symbolRef.current.width += delta * 3
+        symbolRef.current.height += delta * 3
+      }
+    }
+  })
+
+  const playerSymbol = playerIndex === 0 ? "X" : "O"
+
+  // Fallback sprite if no image provided (generic X/O)
+  const fallbackImage = playerIndex === 0 ? xSvg : oSvg
+
+  return (
+    <>
+      <Sprite
+        ref={spriteRef}
+        image={image || fallbackImage}
+        width={0}
+        height={0}
+        x={width / 4 + offsetX}
+        y={width / 2}
+        anchor={0.5}
+        alpha={opacity}
+      />
+      <Container x={(width * 3) / 4 + offsetX} y={width / 2}>
+        <Graphics
+          draw={(g) => {
+            g.clear()
+            g.beginFill(playerIndex === 0 ? 0x2a6cff : 0x2acc6f, 0.8)
+            g.drawCircle(0, 0, symbolSize / 2)
+            g.endFill()
+          }}
+        />
+        <Text
+          text={playerSymbol}
+          x={0}
+          y={0}
+          anchor={0.5}
+          style={
+            new TextStyle({
+              fontSize: Math.max(symbolSize * 0.6, 12),
+              fontWeight: "bold",
+              fill: 0xffffff,
+            })
+          }
+          alpha={opacity}
+        />
+      </Container>
+    </>
+  )
+}
+
+function EmptySpace({
+  canMove,
+  rangeColor,
+  onpointerdown,
+}: {
+  canMove: boolean
+  rangeColor: string | null
+  onpointerdown: () => void
+}) {
+  const [hovering, setHovering] = useState(false)
+  const app = useApp()
+  const gridSize = 10
+  const width = app.view.width / devicePixelRatio / gridSize
+
+  // Always render if there's a range color to show, otherwise only render if canMove
+  if (!canMove && !rangeColor) {
+    return null
+  }
+
+  return (
+    <>
+      {rangeColor && (
+        <Graphics
+          draw={(g) => {
+            g.clear()
+            g.lineStyle(2, parseInt(rangeColor.replace("#", ""), 16), 1)
+            g.drawRect(2, 2, width - 4, width - 4)
+          }}
+        />
+      )}
+      {hovering && canMove && (
+        <Graphics
+          draw={(g) => {
+            g.lineStyle(2, 0xffffff)
+            g.drawCircle(width / 2, width / 2, 8)
+          }}
+        />
+      )}
+      <Sprite
+        interactive={canMove}
+        texture={Texture.EMPTY}
+        width={width}
+        height={width}
+        onpointerover={() => canMove && setHovering(true)}
+        onpointerout={() => setHovering(false)}
+        onpointerdown={canMove ? onpointerdown : undefined}
+      />
+    </>
+  )
+}
+
+function Tree() {
+  const app = useApp()
+  const gridSize = 10
+  const width = app.view.width / devicePixelRatio / gridSize
+
+  return (
+    <Graphics
+      draw={(g) => {
+        // Draw tree as a green triangle
+        g.beginFill(0x228822)
+        g.moveTo(width / 2, width / 4)
+        g.lineTo(width / 4, width * 0.7)
+        g.lineTo(width * 0.75, width * 0.7)
+        g.closePath()
+        g.endFill()
+
+        // Draw trunk as brown rectangle
+        g.beginFill(0x8b4513)
+        g.drawRect(width / 2 - 3, width * 0.65, 6, width / 4)
+        g.endFill()
+      }}
+    />
+  )
+}
+
+export default App
