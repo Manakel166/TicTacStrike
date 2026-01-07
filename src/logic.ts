@@ -13,12 +13,23 @@ export interface UnitAttributes {
   weaponLong: number
 }
 
+export type Orientation =
+  | "top"
+  | "topright"
+  | "right"
+  | "bottomright"
+  | "bottom"
+  | "bottomleft"
+  | "left"
+  | "topleft"
+
 export interface TokenState {
   position: number
   currentArmor: number
   currentHitPoints: number
   isDestroyed: boolean
-}
+  orientation: Orientation
+} 
 
 export interface PlayerState {
   unit1: TokenState
@@ -317,12 +328,14 @@ Rune.initLogic({
             currentArmor: LCST.attributes.armor,
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
+            orientation: "bottom",
           },
           unit2: {
             position: 0,
             currentArmor: LCST.attributes.armor,
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
+            orientation: "bottom",
           },
         },
         [allPlayerIds[1]]: {
@@ -331,12 +344,14 @@ Rune.initLogic({
             currentArmor: LCST.attributes.armor,
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
+            orientation: "top",
           },
           unit2: {
             position: 99,
             currentArmor: WSP.attributes.armor,
             currentHitPoints: WSP.attributes.hitPoints,
             isDestroyed: false,
+            orientation: "top",
           },
         },
       },
@@ -474,6 +489,8 @@ Rune.initLogic({
           token.currentHitPoints = game.unitTypes[pId][i].attributes.hitPoints
           token.currentArmor = game.unitTypes[pId][i].attributes.armor
           token.isDestroyed = false
+          // Default orientation based on starting side (player 0 starts on top -> face bottom)
+          token.orientation = pId === allPlayerIds[0] ? "bottom" : "top"
         }
       }
 
@@ -586,6 +603,32 @@ Rune.initLogic({
         throw Rune.invalidAction()
       }
 
+      // Determine orientation from move direction
+      const gridCols = 10
+      const fromRow = Math.floor(currentPos / gridCols)
+      const fromCol = currentPos % gridCols
+      const toRow = Math.floor(targetCellIndex / gridCols)
+      const toCol = targetCellIndex % gridCols
+      const rowDiff = toRow - fromRow
+      const colDiff = toCol - fromCol
+
+      const dirKey = `${rowDiff},${colDiff}`
+      const dirMap: { [k: string]: "top" | "topright" | "right" | "bottomright" | "bottom" | "bottomleft" | "left" | "topleft" } = {
+        "-1,0": "top",
+        "-1,1": "topright",
+        "0,1": "right",
+        "1,1": "bottomright",
+        "1,0": "bottom",
+        "1,-1": "bottomleft",
+        "0,-1": "left",
+        "-1,-1": "topleft",
+      }
+
+      const newOrientation = dirMap[dirKey]
+      if (newOrientation) {
+        tokenState.orientation = newOrientation
+      }
+
       // Move the token
       tokenState.position = targetCellIndex
       game.movesLeftThisTurn -= moveCost
@@ -616,10 +659,22 @@ Rune.initLogic({
       const nextIndex = (currentIndex + 1) % turnOrder.length
       game.currentTurn = turnOrder[nextIndex]
 
+      // Debug log: show turn switch
+      if (typeof console !== "undefined") {
+        console.log(
+          `[movement] switched to ${game.currentTurn} (nextIndex=${nextIndex})`
+        )
+      }
+
       // Check if movement phase is complete (all units have moved)
       const isMovementComplete = nextIndex === 0
 
       if (isMovementComplete) {
+        // Debug log: movement complete
+        if (typeof console !== "undefined") {
+          console.log("[movement] movement complete — transitioning to shooting phase")
+        }
+
         // Transition to shooting phase
         game.currentPhase = "shooting"
         // First player to shoot is the tactic loser (stored as first player index in tacticWinner)
@@ -666,6 +721,10 @@ Rune.initLogic({
         }
 
         game.shootOrder = shootOrderList
+
+        if (typeof console !== "undefined") {
+          console.log("[movement] shootOrder:", game.shootOrder)
+        }
       } else {
         // Get the new active player's speed
         const newPlayerTurn = game.currentTurn.startsWith("p1")
@@ -674,6 +733,12 @@ Rune.initLogic({
         const newIsUnit1 = game.currentTurn.endsWith("_unit1")
         const newUnitType = game.unitTypes[newPlayerTurn][newIsUnit1 ? 0 : 1]
         game.movesLeftThisTurn = newUnitType.attributes.speed
+
+        if (typeof console !== "undefined") {
+          console.log(
+            `[movement] movesLeft set to ${game.movesLeftThisTurn} for ${game.currentTurn}`
+          )
+        }
       }
     },
     shootTarget: (targetUnitKey, { game, playerId, allPlayerIds }) => {

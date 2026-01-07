@@ -19,7 +19,7 @@ import waspBlue from "./assets/Wasp WSP-3W_BLUE.png"
 import waspGreen from "./assets/Wasp WSP-3W_GREEN.png"
 import xSvg from "./assets/x.svg"
 import oSvg from "./assets/o.svg"
-import { GameState } from "./logic.ts"
+import { GameState, Orientation } from "./logic.ts"
 
 const selectSound = new Audio(selectSoundAudio)
 
@@ -120,13 +120,13 @@ function App() {
                   <div style={{ marginBottom: "0.5vw" }}>
                     <button
                       onClick={() => Rune.actions.addUnitToRoster("Locust LCT-3M")}
-                      disabled={game.deploymentRoster?.[playerId]?.length >= 2}
+                      disabled={(game.deploymentRoster?.[playerId]?.length || 0) >= 2}
                     >
                       Add Locust LCT-3M
                     </button>
                     <button
                       onClick={() => Rune.actions.addUnitToRoster("Wasp WSP-3W")}
-                      disabled={game.deploymentRoster?.[playerId]?.length >= 2}
+                      disabled={(game.deploymentRoster?.[playerId]?.length || 0) >= 2}
                     >
                       Add Wasp WSP-3W
                     </button>
@@ -550,6 +550,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       image={imageFile}
                       offsetX={i * 10}
                       opacity={isDestroyed ? 0.5 : 1}
+                      orientation={tokenState.orientation}
                     />
                   </Container>
                 )
@@ -619,7 +620,8 @@ type PlayerPositionProps = {
   image?: string
   offsetX?: number
   opacity?: number
-}
+  orientation?: Orientation
+} 
 
 function PlayerPosition({
   playerIndex,
@@ -627,6 +629,7 @@ function PlayerPosition({
   image,
   offsetX = 0,
   opacity = 1,
+  orientation = "top",
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
@@ -655,6 +658,20 @@ function PlayerPosition({
   // Fallback sprite if no image provided (generic X/O)
   const fallbackImage = playerIndex === 0 ? xSvg : oSvg
 
+  // Compute rotation from orientation (default 'top')
+  const rotationMap: { [k in Orientation]: number } = {
+    top: 0,
+    topright: Math.PI / 4,
+    right: Math.PI / 2,
+    bottomright: (3 * Math.PI) / 4,
+    bottom: Math.PI,
+    bottomleft: -(3 * Math.PI) / 4,
+    left: -Math.PI / 2,
+    topleft: -Math.PI / 4,
+  }
+
+  const rot = rotationMap[orientation || "top"] ?? 0
+
   return (
     <>
       <Sprite
@@ -665,10 +682,10 @@ function PlayerPosition({
         x={width / 4 + offsetX}
         y={width / 2}
         anchor={0.5}
-        rotation={playerIndex === 0 ? Math.PI : 0}
+        rotation={rot}
         alpha={opacity}
       />
-      <Container x={(width * 3) / 4 + offsetX} y={width / 2}>
+      <Container x={(width * 3) / 4 + offsetX} y={width / 2} rotation={rot}>
         <Graphics
           draw={(g) => {
             g.clear()
