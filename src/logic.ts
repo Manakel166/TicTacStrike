@@ -832,8 +832,28 @@ Rune.initLogic({
           topleft: "bottomright",
         }
         const dir = dirMap[dirKey]
-        if (dir && currentToken.orientation && dir === opposite[currentToken.orientation]) {
-          throw Rune.invalidAction()
+        const dirs: Orientation[] = [
+          "top",
+          "topright",
+          "right",
+          "bottomright",
+          "bottom",
+          "bottomleft",
+          "left",
+          "topleft",
+        ]
+        const dirIndex = dir ? dirs.indexOf(dir) : -1
+        const shooterIndex = currentToken.orientation ? dirs.indexOf(currentToken.orientation) : -1
+        if (dirIndex !== -1 && shooterIndex !== -1) {
+          const oppIndex = (shooterIndex + 4) % dirs.length
+          const rearIndexes = [
+            (oppIndex + dirs.length - 1) % dirs.length,
+            oppIndex,
+            (oppIndex + 1) % dirs.length,
+          ]
+          if (rearIndexes.includes(dirIndex)) {
+            throw Rune.invalidAction()
+          }
         }
 
         shootAtTarget(

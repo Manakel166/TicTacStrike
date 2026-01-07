@@ -591,8 +591,28 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                     }
 
                     const dir = dirMap[dirKey]
-                    if (dir && shooterToken.orientation && dir === opposite[shooterToken.orientation]) {
-                      isNoShoot = true
+                    const dirs: Orientation[] = [
+                      "top",
+                      "topright",
+                      "right",
+                      "bottomright",
+                      "bottom",
+                      "bottomleft",
+                      "left",
+                      "topleft",
+                    ]
+                    const dirIndex = dir ? dirs.indexOf(dir) : -1
+                    const shooterIndex = shooterToken.orientation ? dirs.indexOf(shooterToken.orientation) : -1
+                    if (dirIndex !== -1 && shooterIndex !== -1) {
+                      const oppIndex = (shooterIndex + 4) % dirs.length
+                      const rearIndexes = [
+                        (oppIndex + dirs.length - 1) % dirs.length,
+                        oppIndex,
+                        (oppIndex + 1) % dirs.length,
+                      ]
+                      if (rearIndexes.includes(dirIndex)) {
+                        isNoShoot = true
+                      }
                     }
                   }
                 }
