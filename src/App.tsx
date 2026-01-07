@@ -633,10 +633,8 @@ function PlayerPosition({
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
-  const symbolRef = useRef<PixiRef<typeof Sprite>>(null)
   const gridSize = 10
   const width = app.view.width / devicePixelRatio / gridSize
-  const symbolSize = width * 0.35
 
   useTick((delta) => {
     if (spriteRef.current) {
@@ -645,15 +643,7 @@ function PlayerPosition({
         spriteRef.current.height += delta * 5
       }
     }
-    if (symbolRef.current) {
-      if (symbolRef.current.width < symbolSize) {
-        symbolRef.current.width += delta * 3
-        symbolRef.current.height += delta * 3
-      }
-    }
   })
-
-  const playerSymbol = playerIndex === 0 ? "X" : "O"
 
   // Fallback sprite if no image provided (generic X/O)
   const fallbackImage = playerIndex === 0 ? xSvg : oSvg
@@ -685,30 +675,6 @@ function PlayerPosition({
         rotation={rot}
         alpha={opacity}
       />
-      <Container x={(width * 3) / 4 + offsetX} y={width / 2} rotation={rot}>
-        <Graphics
-          draw={(g) => {
-            g.clear()
-            g.beginFill(playerIndex === 0 ? 0x2a6cff : 0x2acc6f, 0.8)
-            g.drawCircle(0, 0, symbolSize / 2)
-            g.endFill()
-          }}
-        />
-        <Text
-          text={playerSymbol}
-          x={0}
-          y={0}
-          anchor={0.5}
-          style={
-            new TextStyle({
-              fontSize: Math.max(symbolSize * 0.6, 12),
-              fontWeight: "bold",
-              fill: 0xffffff,
-            })
-          }
-          alpha={opacity}
-        />
-      </Container>
     </>
   )
 }
