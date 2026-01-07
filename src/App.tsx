@@ -19,6 +19,7 @@ import waspBlue from "./assets/Wasp WSP-3W_BLUE.png"
 import waspGreen from "./assets/Wasp WSP-3W_GREEN.png"
 import xSvg from "./assets/x.svg"
 import oSvg from "./assets/o.svg"
+import noShootIcon from "./assets/NO_SHOOT.png"
 import { GameState, Orientation } from "./logic.ts"
 
 const selectSound = new Audio(selectSoundAudio)
@@ -546,6 +547,76 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                         : `p2_unit${token.unitIndex}`)))
                 )
 
+                // Determine if this token is in the shooter's rear arc (only in shooting phase)
+                let isNoShoot = false
+                if (game.currentPhase === "shooting" && game.currentShootingUnit) {
+                  const shooterIsUnit1 = game.currentShootingUnit.endsWith("_unit1")
+                  const shooterPlayerId = game.currentShootingUnit.startsWith("p1")
+                    ? playerIds[0]
+                    : playerIds[1]
+
+                  if (token.playerId !== shooterPlayerId) {
+                    const shooterToken = shooterIsUnit1
+                      ? game.playerState[shooterPlayerId].unit1
+                      : game.playerState[shooterPlayerId].unit2
+
+                    const gridCols = 10
+                    const fromRow = Math.floor(shooterToken.position / gridCols)
+                    const fromCol = shooterToken.position % gridCols
+                    const toRow = Math.floor(tokenState.position / gridCols)
+                    const toCol = tokenState.position % gridCols
+                    const rowDiff = Math.sign(toRow - fromRow)
+                    const colDiff = Math.sign(toCol - fromCol)
+                    const dirKey = `${rowDiff},${colDiff}`
+
+                    const dirMap: { [k: string]: Orientation } = {
+                      "-1,0": "top",
+                      "-1,1": "topright",
+                      "0,1": "right",
+                      "1,1": "bottomright",
+                      "1,0": "bottom",
+                      "1,-1": "bottomleft",
+                      "0,-1": "left",
+                      "-1,-1": "topleft",
+                    }
+                    const opposite: { [k in Orientation]: Orientation } = {
+                      top: "bottom",
+                      topright: "bottomleft",
+                      right: "left",
+                      bottomright: "topleft",
+                      bottom: "top",
+                      bottomleft: "topright",
+                      left: "right",
+                      topleft: "bottomright",
+                    }
+
+                    const dir = dirMap[dirKey]
+                    const dirs: Orientation[] = [
+                      "top",
+                      "topright",
+                      "right",
+                      "bottomright",
+                      "bottom",
+                      "bottomleft",
+                      "left",
+                      "topleft",
+                    ]
+                    const dirIndex = dir ? dirs.indexOf(dir) : -1
+                    const shooterIndex = shooterToken.orientation ? dirs.indexOf(shooterToken.orientation) : -1
+                    if (dirIndex !== -1 && shooterIndex !== -1) {
+                      const oppIndex = (shooterIndex + 4) % dirs.length
+                      const rearIndexes = [
+                        (oppIndex + dirs.length - 1) % dirs.length,
+                        oppIndex,
+                        (oppIndex + 1) % dirs.length,
+                      ]
+                      if (rearIndexes.includes(dirIndex)) {
+                        isNoShoot = true
+                      }
+                    }
+                  }
+                }
+
                 return (
                   <Container key={`${token.playerId}-${token.unitIndex}`}>
                     {isDestroyed && (
@@ -568,6 +639,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       orientation={tokenState.orientation}
                       isActive={isActive}
                       recentHit={tokenState.recentHit}
+                      noShoot={isNoShoot}
                     />
                   </Container>
                 )
@@ -640,6 +712,7 @@ type PlayerPositionProps = {
   orientation?: Orientation
   isActive?: boolean
   recentHit?: "armor" | "hp"
+  noShoot?: boolean
 }  
 
 function PlayerPosition({
@@ -651,6 +724,7 @@ function PlayerPosition({
   orientation = "top",
   isActive = false,
   recentHit,
+  noShoot = false,
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
@@ -742,6 +816,19 @@ function PlayerPosition({
               g.endFill()
             }
           }}
+        />
+      )}
+
+      {/* NO_SHOOT marker for units in rear arc (small icon at top-left) */}
+      {noShoot && (
+        <Sprite
+          image={noShootIcon}
+          width={Math.max(8, Math.floor((width * 0.5) / 4))}
+          height={Math.max(8, Math.floor((width * 0.5) / 4))}
+          x={(width / 4 + offsetX) - width * 0.2}
+          y={(width / 2) - width * 0.25}
+          anchor={0.5}
+          alpha={0.95}
         />
       )}
     </>

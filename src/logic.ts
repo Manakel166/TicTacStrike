@@ -29,6 +29,7 @@ export interface TokenState {
   currentHitPoints: number
   isDestroyed: boolean
   orientation: Orientation
+  recentHit?: "armor" | "hp"
 } 
 
 export interface PlayerState {
@@ -249,6 +250,13 @@ function shootAtTarget(
       if (remainingDamage > 0) {
         opponentToken.currentHitPoints -= remainingDamage
         hpDamage = remainingDamage
+      }
+
+      // Set recent hit marker (hp takes precedence over armor)
+      if (hpDamage > 0) {
+        opponentToken.recentHit = "hp"
+      } else if (armorDamage > 0) {
+        opponentToken.recentHit = "armor"
       }
     }
 
@@ -687,8 +695,8 @@ Rune.initLogic({
         // Build shoot order - all units that have HP > 0 at start of shooting phase
         const shootOrderList: (
           | "p1_unit1"
-          | "p2_unit1"
           | "p1_unit2"
+          | "p2_unit1"
           | "p2_unit2"
         )[] = []
         const secondShooterPlayerId =
@@ -794,6 +802,60 @@ Rune.initLogic({
         const selectedTargetType =
           game.unitTypes[opponent][isTargetUnit1 ? 0 : 1]
 
+        // Check rear arc: disallow shooting if target is directly behind the shooter
+        const gridCols = 10
+        const fromRow = Math.floor(currentToken.position / gridCols)
+        const fromCol = currentToken.position % gridCols
+        const toRow = Math.floor(selectedTarget.position / gridCols)
+        const toCol = selectedTarget.position % gridCols
+        const rowDiff = Math.sign(toRow - fromRow)
+        const colDiff = Math.sign(toCol - fromCol)
+        const dirKey = `${rowDiff},${colDiff}`
+        const dirMap: { [k: string]: Orientation } = {
+          "-1,0": "top",
+          "-1,1": "topright",
+          "0,1": "right",
+          "1,1": "bottomright",
+          "1,0": "bottom",
+          "1,-1": "bottomleft",
+          "0,-1": "left",
+          "-1,-1": "topleft",
+        }
+        const opposite: { [k in Orientation]: Orientation } = {
+          top: "bottom",
+          topright: "bottomleft",
+          right: "left",
+          bottomright: "topleft",
+          bottom: "top",
+          bottomleft: "topright",
+          left: "right",
+          topleft: "bottomright",
+        }
+        const dir = dirMap[dirKey]
+        const dirs: Orientation[] = [
+          "top",
+          "topright",
+          "right",
+          "bottomright",
+          "bottom",
+          "bottomleft",
+          "left",
+          "topleft",
+        ]
+        const dirIndex = dir ? dirs.indexOf(dir) : -1
+        const shooterIndex = currentToken.orientation ? dirs.indexOf(currentToken.orientation) : -1
+        if (dirIndex !== -1 && shooterIndex !== -1) {
+          const oppIndex = (shooterIndex + 4) % dirs.length
+          const rearIndexes = [
+            (oppIndex + dirs.length - 1) % dirs.length,
+            oppIndex,
+            (oppIndex + 1) % dirs.length,
+          ]
+          if (rearIndexes.includes(dirIndex)) {
+            throw Rune.invalidAction()
+          }
+        }
+
         shootAtTarget(
           {
             unitKey: targetUnitKey,
@@ -855,13 +917,54 @@ Rune.initLogic({
           }
           game.availableTargets = []
         } else {
-          // Find all targets in range (distance <= 8)
+          // Find all targets in range (distance <= 8) and exclude rear-arc (opposite of shooter orientation)
+          const dirMap: { [k: string]: Orientation } = {
+            "-1,0": "top",
+            "-1,1": "topright",
+            "0,1": "right",
+            "1,1": "bottomright",
+            "1,0": "bottom",
+            "1,-1": "bottomleft",
+            "0,-1": "left",
+            "-1,-1": "topleft",
+          }
+
+          const opposite: { [k in Orientation]: Orientation } = {
+            top: "bottom",
+            topright: "bottomleft",
+            right: "left",
+            bottomright: "topleft",
+            bottom: "top",
+            bottomleft: "topright",
+            left: "right",
+            topleft: "bottomright",
+          }
+
           const targetsInRange = aliveOpponentTokens.filter((opToken) => {
             const dist = getDistance(
               currentToken.position,
               opToken.token.position
             )
-            return dist <= 8
+            if (dist > 8) return false
+
+            // Determine direction from shooter to target (sign of row/col difference)
+            const gridCols = 10
+            const fromRow = Math.floor(currentToken.position / gridCols)
+            const fromCol = currentToken.position % gridCols
+            const toRow = Math.floor(opToken.token.position / gridCols)
+            const toCol = opToken.token.position % gridCols
+            const rowDiff = Math.sign(toRow - fromRow)
+            const colDiff = Math.sign(toCol - fromCol)
+            const dirKey = `${rowDiff},${colDiff}`
+            const dir = dirMap[dirKey]
+
+            // Exclude if target is directly in the shooter's rear (opposite of shooter orientation)
+            const shooterOri = currentToken.orientation
+            if (dir && shooterOri && dir === opposite[shooterOri]) {
+              return false
+            }
+
+            return true
           })
 
           // Sort by distance
@@ -1053,6 +1156,11 @@ Rune.initLogic({
       }
       // Reset victory check confirmations for next turn
       game.victoryCheckConfirmed = {}
+      // Clear recent hit markers at the beginning of the next turn
+      for (const p of allPlayerIds) {
+        game.playerState[p].unit1.recentHit = undefined
+        game.playerState[p].unit2.recentHit = undefined
+      }
       // No victory condition met, start new tactic phase
       game.currentPhase = "tactics"
       game.tacticPhaseRolls = {}
