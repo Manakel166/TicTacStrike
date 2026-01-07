@@ -531,6 +531,14 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                     ? assetMap[unitCode][playerIndex]
                     : undefined
 
+                // Determine if this token is the currently active unit in movement phase
+                const isActive =
+                  game.currentPhase === "movement" &&
+                  ((token.playerId === playerIds[0] &&
+                    game.currentTurn === `p1_unit${token.unitIndex}`) ||
+                    (token.playerId === playerIds[1] &&
+                      game.currentTurn === `p2_unit${token.unitIndex}`))
+
                 return (
                   <Container key={`${token.playerId}-${token.unitIndex}`}>
                     {isDestroyed && (
@@ -551,6 +559,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       offsetX={i * 10}
                       opacity={isDestroyed ? 0.5 : 1}
                       orientation={tokenState.orientation}
+                      isActive={isActive}
                     />
                   </Container>
                 )
@@ -621,7 +630,8 @@ type PlayerPositionProps = {
   offsetX?: number
   opacity?: number
   orientation?: Orientation
-} 
+  isActive?: boolean
+}  
 
 function PlayerPosition({
   playerIndex,
@@ -630,6 +640,7 @@ function PlayerPosition({
   offsetX = 0,
   opacity = 1,
   orientation = "top",
+  isActive = false,
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
@@ -664,6 +675,16 @@ function PlayerPosition({
 
   return (
     <>
+      {isActive && (
+        <Graphics
+          draw={(g) => {
+            g.clear()
+            const outlineSize = width * 0.7
+            g.lineStyle(4, playerIndex === 0 ? 0x2a6cff : 0x2acc6f)
+            g.drawRect((width / 4 + offsetX) - outlineSize / 2, (width / 2) - outlineSize / 2, outlineSize, outlineSize)
+          }}
+        />
+      )}
       <Sprite
         ref={spriteRef}
         image={image || fallbackImage}
