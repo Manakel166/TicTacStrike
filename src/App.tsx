@@ -531,13 +531,19 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                     ? assetMap[unitCode][playerIndex]
                     : undefined
 
-                // Determine if this token is the currently active unit in movement phase
+                // Determine if this token is the currently active unit in movement or shooting phase
                 const isActive =
-                  game.currentPhase === "movement" &&
-                  ((token.playerId === playerIds[0] &&
-                    game.currentTurn === `p1_unit${token.unitIndex}`) ||
-                    (token.playerId === playerIds[1] &&
-                      game.currentTurn === `p2_unit${token.unitIndex}`))
+                  (game.currentPhase === "movement" &&
+                    ((token.playerId === playerIds[0] &&
+                      game.currentTurn === `p1_unit${token.unitIndex}`) ||
+                      (token.playerId === playerIds[1] &&
+                        game.currentTurn === `p2_unit${token.unitIndex}`))) ||
+                  (game.currentPhase === "shooting" &&
+                    game.currentShootingUnit &&
+                    (game.currentShootingUnit ===
+                      (token.playerId === playerIds[0]
+                        ? `p1_unit${token.unitIndex}`
+                        : `p2_unit${token.unitIndex}`)))
 
                 return (
                   <Container key={`${token.playerId}-${token.unitIndex}`}>
