@@ -532,7 +532,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                     : undefined
 
                 // Determine if this token is the currently active unit in movement or shooting phase
-                const isActive =
+                const isActive = !!(
                   (game.currentPhase === "movement" &&
                     ((token.playerId === playerIds[0] &&
                       game.currentTurn === `p1_unit${token.unitIndex}`) ||
@@ -544,6 +544,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       (token.playerId === playerIds[0]
                         ? `p1_unit${token.unitIndex}`
                         : `p2_unit${token.unitIndex}`)))
+                )
 
                 return (
                   <Container key={`${token.playerId}-${token.unitIndex}`}>
@@ -566,6 +567,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       opacity={isDestroyed ? 0.5 : 1}
                       orientation={tokenState.orientation}
                       isActive={isActive}
+                      recentHit={tokenState.recentHit}
                     />
                   </Container>
                 )
@@ -637,6 +639,7 @@ type PlayerPositionProps = {
   opacity?: number
   orientation?: Orientation
   isActive?: boolean
+  recentHit?: "armor" | "hp"
 }  
 
 function PlayerPosition({
@@ -647,6 +650,7 @@ function PlayerPosition({
   opacity = 1,
   orientation = "top",
   isActive = false,
+  recentHit,
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
@@ -702,6 +706,44 @@ function PlayerPosition({
         rotation={rot}
         alpha={opacity}
       />
+
+      {/* Recent hit icon (small, <= 1/4 of unit) */}
+      {recentHit && (
+        <Graphics
+          draw={(g) => {
+            g.clear()
+            const iconSize = Math.max(8, Math.floor((width * 0.5) / 4)) // max 1/4 of unit
+            // position at top-right of the sprite
+            const cx = (width / 4 + offsetX) + width * 0.2
+            const cy = (width / 2) - width * 0.25
+
+            if (recentHit === "armor") {
+              // Draw small shield-like badge (blue)
+              g.beginFill(0x2d6cff)
+              g.drawRoundedRect(cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize, 2)
+              g.endFill()
+              g.lineStyle(2, 0xffffff)
+              // simple cross to indicate armor damage
+              g.moveTo(cx - iconSize * 0.25, cy)
+              g.lineTo(cx + iconSize * 0.25, cy)
+              g.moveTo(cx, cy - iconSize * 0.25)
+              g.lineTo(cx, cy + iconSize * 0.25)
+            } else if (recentHit === "hp") {
+              // Draw small heart-like badge (red)
+              g.beginFill(0xff4444)
+              // Draw simple heart using two circles and a triangle-ish shape
+              const r = iconSize * 0.18
+              g.drawCircle(cx - r, cy - r, r)
+              g.drawCircle(cx + r, cy - r, r)
+              g.moveTo(cx - iconSize * 0.35, cy)
+              g.lineTo(cx, cy + iconSize * 0.35)
+              g.lineTo(cx + iconSize * 0.35, cy)
+              g.closePath()
+              g.endFill()
+            }
+          }}
+        />
+      )}
     </>
   )
 }
