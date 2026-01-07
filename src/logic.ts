@@ -368,8 +368,8 @@ Rune.initLogic({
         game.deploymentRoster[playerId] = []
       }
 
-      // Check roster size limit
-      if (game.deploymentRoster[playerId].length >= 4) {
+      // Check roster size limit (max 2)
+      if (game.deploymentRoster[playerId].length >= 2) {
         throw Rune.invalidAction()
       }
 
@@ -385,8 +385,8 @@ Rune.initLogic({
         throw Rune.invalidAction()
       }
 
-      // Check minimum roster size
-      if (game.deploymentRoster[playerId].length <= 1) {
+      // Validate index for removal
+      if (index < 0 || index >= game.deploymentRoster[playerId].length) {
         throw Rune.invalidAction()
       }
 
@@ -400,14 +400,14 @@ Rune.initLogic({
 
       if (
         !game.deploymentRoster?.[playerId] ||
-        game.deploymentRoster[playerId].length === 0
+        game.deploymentRoster[playerId].length !== 2
       ) {
         throw Rune.invalidAction()
       }
 
-      // Check roster size (1-4)
+      // Check roster size (exactly 2)
       const rosterSize = game.deploymentRoster[playerId].length
-      if (rosterSize < 1 || rosterSize > 4) {
+      if (rosterSize !== 2) {
         throw Rune.invalidAction()
       }
 

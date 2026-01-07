@@ -111,7 +111,7 @@ function App() {
       </div>
       {currentPhase === "deployment" && (
         <div id="deploymentPhase">
-          <p>Unit Deployment (Select 1-4 units)</p>
+          <p>Unit Deployment (Select exactly 2 units)</p>
           {playerIds.map((playerId) => (
             <div key={playerId} style={{ marginBottom: "1vw" }}>
               <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>
@@ -120,22 +120,26 @@ function App() {
                   <div style={{ marginBottom: "0.5vw" }}>
                     <button
                       onClick={() => Rune.actions.addUnitToRoster("Locust LCT-3M")}
+                      disabled={game.deploymentRoster?.[playerId]?.length >= 2}
                     >
                       Add Locust LCT-3M
                     </button>
-                    <button onClick={() => Rune.actions.addUnitToRoster("Wasp WSP-3W")}>
+                    <button
+                      onClick={() => Rune.actions.addUnitToRoster("Wasp WSP-3W")}
+                      disabled={game.deploymentRoster?.[playerId]?.length >= 2}
+                    >
                       Add Wasp WSP-3W
                     </button>
                   </div>
                   <div style={{ marginBottom: "0.5vw" }}>
                     <p>
                       Your Roster (
-                      {game.deploymentRoster?.[playerId]?.length || 0}/4):
+                      {game.deploymentRoster?.[playerId]?.length || 0}/2):
                     </p>
                     {game.deploymentRoster?.[playerId]?.map((unit, idx) => (
                       <div key={idx} style={{ marginBottom: "0.3vw" }}>
                         {unit}
-                        {game.deploymentRoster![playerId].length > 1 && (
+                        {game.deploymentRoster![playerId].length >= 1 && (
                           <button
                             onClick={() =>
                               Rune.actions.removeUnitFromRoster(idx)
@@ -149,7 +153,7 @@ function App() {
                     ))}
                   </div>
                   {game.deploymentRoster?.[playerId] &&
-                    game.deploymentRoster[playerId].length >= 1 &&
+                    game.deploymentRoster[playerId].length === 2 &&
                     !game.deploymentConfirmed?.[playerId] && (
                       <button onClick={() => Rune.actions.confirmDeployment()}>
                         Confirm Roster
