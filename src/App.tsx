@@ -665,6 +665,7 @@ function PlayerPosition({
         x={width / 4 + offsetX}
         y={width / 2}
         anchor={0.5}
+        rotation={playerIndex === 0 ? Math.PI : 0}
         alpha={opacity}
       />
       <Container x={(width * 3) / 4 + offsetX} y={width / 2}>
