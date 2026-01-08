@@ -4,11 +4,10 @@ import {
   PixiRef,
   Sprite,
   Stage,
-  Text,
   useApp,
   useTick,
 } from "@pixi/react"
-import { Texture, TextStyle } from "pixi.js"
+import { Texture } from "pixi.js"
 import { useEffect, useRef, useState } from "react"
 import { PlayerId } from "rune-sdk"
 
@@ -27,7 +26,7 @@ const selectSound = new Audio(selectSoundAudio)
 function App() {
   const [game, setGame] = useState<GameState>()
   const [yourPlayerId, setYourPlayerId] = useState<PlayerId | undefined>()
-  const [unhandledRejection, setUnhandledRejection] = useState<string | null>(null)
+  const [, setUnhandledRejection] = useState<string | null>(null)
 
   useEffect(() => {
     Rune.initClient({
@@ -58,7 +57,10 @@ function App() {
 
     window.addEventListener("unhandledrejection", onUnhandled as EventListener)
     return () =>
-      window.removeEventListener("unhandledrejection", onUnhandled as EventListener)
+      window.removeEventListener(
+        "unhandledrejection",
+        onUnhandled as EventListener
+      )
   }, [])
 
   if (!game) {
@@ -120,14 +122,22 @@ function App() {
                 <div style={{ marginTop: "0.5vw" }}>
                   <div style={{ marginBottom: "0.5vw" }}>
                     <button
-                      onClick={() => Rune.actions.addUnitToRoster("Locust LCT-3M")}
-                      disabled={(game.deploymentRoster?.[playerId]?.length || 0) >= 2}
+                      onClick={() =>
+                        Rune.actions.addUnitToRoster("Locust LCT-3M")
+                      }
+                      disabled={
+                        (game.deploymentRoster?.[playerId]?.length || 0) >= 2
+                      }
                     >
                       Add Locust LCT-3M
                     </button>
                     <button
-                      onClick={() => Rune.actions.addUnitToRoster("Wasp WSP-3W")}
-                      disabled={(game.deploymentRoster?.[playerId]?.length || 0) >= 2}
+                      onClick={() =>
+                        Rune.actions.addUnitToRoster("Wasp WSP-3W")
+                      }
+                      disabled={
+                        (game.deploymentRoster?.[playerId]?.length || 0) >= 2
+                      }
                     >
                       Add Wasp WSP-3W
                     </button>
@@ -385,7 +395,9 @@ function App() {
             >
               <div>
                 <img src={player.avatarUrl} />
-                <div className={`player-marker ${index === 0 ? 'blue' : 'green'}`}>
+                <div
+                  className={`player-marker ${index === 0 ? "blue" : "green"}`}
+                >
                   {index === 0 ? "Blue" : "Green"}
                 </div>
               </div>
@@ -513,7 +525,6 @@ export function Board({ yourPlayerId, game }: BoardProps) {
               {isTree && <Tree />}
               {tokensOnCell.map((token, i) => {
                 const playerIndex = playerIds.indexOf(token.playerId)
-                const tokenType = token.unitIndex === 2 ? "2" : "1"
                 const tokenState =
                   token.unitIndex === 2
                     ? playerState[token.playerId].unit2
@@ -521,16 +532,15 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                 const isDestroyed = tokenState.isDestroyed
 
                 // Determine unit type name and map to asset base name
-                const unitCode = game.unitTypes[token.playerId][
-                  token.unitIndex - 1
-                ].name
+                const unitCode =
+                  game.unitTypes[token.playerId][token.unitIndex - 1].name
                 // Resolve image from assetMap if available; use generic during deployment
                 const imageFile =
                   game.currentPhase === "deployment"
                     ? undefined
                     : assetMap[unitCode]
-                    ? assetMap[unitCode][playerIndex]
-                    : undefined
+                      ? assetMap[unitCode][playerIndex]
+                      : undefined
 
                 // Determine if this token is the currently active unit in movement or shooting phase
                 const isActive = !!(
@@ -541,17 +551,23 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                         game.currentTurn === `p2_unit${token.unitIndex}`))) ||
                   (game.currentPhase === "shooting" &&
                     game.currentShootingUnit &&
-                    (game.currentShootingUnit ===
+                    game.currentShootingUnit ===
                       (token.playerId === playerIds[0]
                         ? `p1_unit${token.unitIndex}`
-                        : `p2_unit${token.unitIndex}`)))
+                        : `p2_unit${token.unitIndex}`))
                 )
 
                 // Determine if this token is in the shooter's rear arc (only in shooting phase)
                 let isNoShoot = false
-                if (game.currentPhase === "shooting" && game.currentShootingUnit) {
-                  const shooterIsUnit1 = game.currentShootingUnit.endsWith("_unit1")
-                  const shooterPlayerId = game.currentShootingUnit.startsWith("p1")
+                if (
+                  game.currentPhase === "shooting" &&
+                  game.currentShootingUnit
+                ) {
+                  const shooterIsUnit1 =
+                    game.currentShootingUnit.endsWith("_unit1")
+                  const shooterPlayerId = game.currentShootingUnit.startsWith(
+                    "p1"
+                  )
                     ? playerIds[0]
                     : playerIds[1]
 
@@ -579,16 +595,6 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       "0,-1": "left",
                       "-1,-1": "topleft",
                     }
-                    const opposite: { [k in Orientation]: Orientation } = {
-                      top: "bottom",
-                      topright: "bottomleft",
-                      right: "left",
-                      bottomright: "topleft",
-                      bottom: "top",
-                      bottomleft: "topright",
-                      left: "right",
-                      topleft: "bottomright",
-                    }
 
                     const dir = dirMap[dirKey]
                     const dirs: Orientation[] = [
@@ -602,7 +608,9 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       "topleft",
                     ]
                     const dirIndex = dir ? dirs.indexOf(dir) : -1
-                    const shooterIndex = shooterToken.orientation ? dirs.indexOf(shooterToken.orientation) : -1
+                    const shooterIndex = shooterToken.orientation
+                      ? dirs.indexOf(shooterToken.orientation)
+                      : -1
                     if (dirIndex !== -1 && shooterIndex !== -1) {
                       const oppIndex = (shooterIndex + 4) % dirs.length
                       const rearIndexes = [
@@ -632,7 +640,6 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                     )}
                     <PlayerPosition
                       playerIndex={playerIndex}
-                      tokenType={tokenType}
                       image={imageFile}
                       offsetX={i * 10}
                       opacity={isDestroyed ? 0.5 : 1}
@@ -705,7 +712,6 @@ function Grid() {
 
 type PlayerPositionProps = {
   playerIndex: number
-  tokenType: string
   image?: string
   offsetX?: number
   opacity?: number
@@ -713,11 +719,10 @@ type PlayerPositionProps = {
   isActive?: boolean
   recentHit?: "armor" | "hp"
   noShoot?: boolean
-}  
+}
 
 function PlayerPosition({
   playerIndex,
-  tokenType,
   image,
   offsetX = 0,
   opacity = 1,
@@ -765,7 +770,12 @@ function PlayerPosition({
             g.clear()
             const outlineSize = width * 0.7
             g.lineStyle(4, playerIndex === 0 ? 0x2a6cff : 0x2acc6f)
-            g.drawRect((width / 4 + offsetX) - outlineSize / 2, (width / 2) - outlineSize / 2, outlineSize, outlineSize)
+            g.drawRect(
+              width / 4 + offsetX - outlineSize / 2,
+              width / 2 - outlineSize / 2,
+              outlineSize,
+              outlineSize
+            )
           }}
         />
       )}
@@ -788,13 +798,19 @@ function PlayerPosition({
             g.clear()
             const iconSize = Math.max(8, Math.floor((width * 0.5) / 4)) // max 1/4 of unit
             // position at top-right of the sprite
-            const cx = (width / 4 + offsetX) + width * 0.2
-            const cy = (width / 2) - width * 0.25
+            const cx = width / 4 + offsetX + width * 0.2
+            const cy = width / 2 - width * 0.25
 
             if (recentHit === "armor") {
               // Draw small shield-like badge (blue)
               g.beginFill(0x2d6cff)
-              g.drawRoundedRect(cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize, 2)
+              g.drawRoundedRect(
+                cx - iconSize / 2,
+                cy - iconSize / 2,
+                iconSize,
+                iconSize,
+                2
+              )
               g.endFill()
               g.lineStyle(2, 0xffffff)
               // simple cross to indicate armor damage
@@ -825,8 +841,8 @@ function PlayerPosition({
           image={noShootIcon}
           width={Math.max(8, Math.floor((width * 0.5) / 4))}
           height={Math.max(8, Math.floor((width * 0.5) / 4))}
-          x={(width / 4 + offsetX) - width * 0.2}
-          y={(width / 2) - width * 0.25}
+          x={width / 4 + offsetX - width * 0.2}
+          y={width / 2 - width * 0.25}
           anchor={0.5}
           alpha={0.95}
         />

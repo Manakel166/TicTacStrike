@@ -30,7 +30,7 @@ export interface TokenState {
   isDestroyed: boolean
   orientation: Orientation
   recentHit?: "armor" | "hp"
-} 
+}
 
 export interface PlayerState {
   unit1: TokenState
@@ -470,9 +470,12 @@ Rune.initLogic({
         if (!name) return known[0]
 
         // Accept short codes as well
-        const short = name === "LCST" ? "Locust" : name === "WSP" ? "Wasp" : name
+        const short =
+          name === "LCST" ? "Locust" : name === "WSP" ? "Wasp" : name
 
-        const found = known.find((u) => u.name.startsWith(short) || u.name === name)
+        const found = known.find(
+          (u) => u.name.startsWith(short) || u.name === name
+        )
         return found || known[0]
       }
 
@@ -621,7 +624,17 @@ Rune.initLogic({
       const colDiff = toCol - fromCol
 
       const dirKey = `${rowDiff},${colDiff}`
-      const dirMap: { [k: string]: "top" | "topright" | "right" | "bottomright" | "bottom" | "bottomleft" | "left" | "topleft" } = {
+      const dirMap: {
+        [k: string]:
+          | "top"
+          | "topright"
+          | "right"
+          | "bottomright"
+          | "bottom"
+          | "bottomleft"
+          | "left"
+          | "topleft"
+      } = {
         "-1,0": "top",
         "-1,1": "topright",
         "0,1": "right",
@@ -680,7 +693,9 @@ Rune.initLogic({
       if (isMovementComplete) {
         // Debug log: movement complete
         if (typeof console !== "undefined") {
-          console.log("[movement] movement complete — transitioning to shooting phase")
+          console.log(
+            "[movement] movement complete — transitioning to shooting phase"
+          )
         }
 
         // Transition to shooting phase
@@ -821,16 +836,6 @@ Rune.initLogic({
           "0,-1": "left",
           "-1,-1": "topleft",
         }
-        const opposite: { [k in Orientation]: Orientation } = {
-          top: "bottom",
-          topright: "bottomleft",
-          right: "left",
-          bottomright: "topleft",
-          bottom: "top",
-          bottomleft: "topright",
-          left: "right",
-          topleft: "bottomright",
-        }
         const dir = dirMap[dirKey]
         const dirs: Orientation[] = [
           "top",
@@ -843,7 +848,9 @@ Rune.initLogic({
           "topleft",
         ]
         const dirIndex = dir ? dirs.indexOf(dir) : -1
-        const shooterIndex = currentToken.orientation ? dirs.indexOf(currentToken.orientation) : -1
+        const shooterIndex = currentToken.orientation
+          ? dirs.indexOf(currentToken.orientation)
+          : -1
         if (dirIndex !== -1 && shooterIndex !== -1) {
           const oppIndex = (shooterIndex + 4) % dirs.length
           const rearIndexes = [
