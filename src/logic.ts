@@ -565,7 +565,7 @@ Rune.initLogic({
       const unitType = game.unitTypes[playerId][isUnit1 ? 0 : 1]
 
       // Check if current token is destroyed
-      if (tokenState.currentHitPoints <= 0) {
+      if (tokenState.isDestroyed || tokenState.currentHitPoints <= 0) {
         throw Rune.invalidAction()
       }
 
@@ -669,7 +669,7 @@ Rune.initLogic({
         throw Rune.invalidAction()
       }
 
-      // Switch to next unit in movement
+      // Switch to next unit in movement, skipping destroyed units
       const turnOrder: ("p1_unit1" | "p2_unit1" | "p1_unit2" | "p2_unit2")[] = [
         "p1_unit1",
         "p2_unit1",
@@ -677,8 +677,37 @@ Rune.initLogic({
         "p2_unit2",
       ]
       const currentIndex = turnOrder.indexOf(game.currentTurn)
-      const nextIndex = (currentIndex + 1) % turnOrder.length
-      game.currentTurn = turnOrder[nextIndex]
+      let nextIndex = (currentIndex + 1) % turnOrder.length
+      let isMovementComplete = false
+
+      // Skip destroyed units
+      let skippedCount = 0
+      while (skippedCount < 4) {
+        const nextTurn = turnOrder[nextIndex]
+        const nextPlayerId = nextTurn.startsWith("p1")
+          ? allPlayerIds[0]
+          : allPlayerIds[1]
+        const isUnit1 = nextTurn.endsWith("_unit1")
+        const nextUnit = isUnit1
+          ? game.playerState[nextPlayerId].unit1
+          : game.playerState[nextPlayerId].unit2
+
+        // If this unit is not destroyed, use it
+        if (!nextUnit.isDestroyed) {
+          game.currentTurn = nextTurn
+          break
+        }
+
+        // Otherwise, move to next unit
+        nextIndex = (nextIndex + 1) % turnOrder.length
+        skippedCount++
+
+        // If we've looped back to start, movement phase is complete
+        if (nextIndex === 0) {
+          isMovementComplete = true
+          break
+        }
+      }
 
       // Debug log: show turn switch
       if (typeof console !== "undefined") {
@@ -687,10 +716,8 @@ Rune.initLogic({
         )
       }
 
-      // Check if movement phase is complete (all units have moved)
-      const isMovementComplete = nextIndex === 0
-
-      if (isMovementComplete) {
+      // Check if movement phase is complete (all units have moved or cycled through)
+      if (isMovementComplete || nextIndex === 0) {
         // Debug log: movement complete
         if (typeof console !== "undefined") {
           console.log(
