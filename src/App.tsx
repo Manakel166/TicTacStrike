@@ -835,6 +835,39 @@ function PlayerPosition({
         />
       )}
 
+      {/* Direction triangle overlay */}
+      <Graphics
+        draw={(g) => {
+          g.clear()
+          const triangleSize = width * 0.25
+          const cx = width / 4 + offsetX
+          const cy = width / 2
+
+          // Draw a triangle pointing in the direction of orientation
+          g.beginFill(playerIndex === 0 ? 0x2a6cff : 0x2acc6f, 0.7)
+          g.lineStyle(1.5, 0xffffff, 0.8)
+
+          // Triangle pointing in the direction of rot
+          const tipAngle = rot - Math.PI / 2
+          const angles = [
+            tipAngle - Math.PI / 6, // left point
+            tipAngle + Math.PI / 6, // right point
+            tipAngle, // tip point
+          ]
+
+          const points = angles.map((angle) => [
+            cx + triangleSize * Math.cos(angle),
+            cy + triangleSize * Math.sin(angle),
+          ])
+
+          g.moveTo(points[0][0], points[0][1])
+          g.lineTo(points[1][0], points[1][1])
+          g.lineTo(points[2][0], points[2][1])
+          g.closePath()
+          g.endFill()
+        }}
+      />
+
       {/* NO_SHOOT marker for units in rear arc (small icon at top-left) */}
       {noShoot && (
         <Sprite
