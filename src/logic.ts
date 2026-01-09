@@ -258,23 +258,12 @@ function calculateAvailableTargets(
     "-1,-1": "topleft",
   }
 
-  const opposite: { [k in Orientation]: Orientation } = {
-    top: "bottom",
-    topright: "bottomleft",
-    right: "left",
-    bottomright: "topleft",
-    bottom: "top",
-    bottomleft: "topright",
-    left: "right",
-    topleft: "bottomright",
-  }
-
   // Find all targets in range (distance <= 8) and exclude rear-arc
   const targetsInRange = aliveOpponentTokens.filter((opToken) => {
     const dist = getDistance(currentToken.position, opToken.token.position)
     if (dist > 8) return false
 
-    // Exclude if target is directly in the shooter's rear
+    // Exclude if target is in the shooter's rear arc (3-cell wide: center + one on each side)
     const gridCols = 10
     const fromRow = Math.floor(currentToken.position / gridCols)
     const fromCol = currentToken.position % gridCols
@@ -284,10 +273,35 @@ function calculateAvailableTargets(
     const colDiff = Math.sign(toCol - fromCol)
     const dirKey = `${rowDiff},${colDiff}`
     const dir = dirMap[dirKey]
-    const shooterOri = currentToken.orientation
-    if (dir && shooterOri && dir === opposite[shooterOri]) {
-      return false
+
+    // Check if target is in rear arc
+    const dirs: Orientation[] = [
+      "top",
+      "topright",
+      "right",
+      "bottomright",
+      "bottom",
+      "bottomleft",
+      "left",
+      "topleft",
+    ]
+    const dirIndex = dir ? dirs.indexOf(dir) : -1
+    const shooterIndex = currentToken.orientation
+      ? dirs.indexOf(currentToken.orientation)
+      : -1
+
+    if (dirIndex !== -1 && shooterIndex !== -1) {
+      const oppIndex = (shooterIndex + 4) % dirs.length
+      const rearIndexes = [
+        (oppIndex + dirs.length - 1) % dirs.length,
+        oppIndex,
+        (oppIndex + 1) % dirs.length,
+      ]
+      if (rearIndexes.includes(dirIndex)) {
+        return false // Exclude rear arc targets
+      }
     }
+
     return true
   })
 
