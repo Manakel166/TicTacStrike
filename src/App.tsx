@@ -27,6 +27,7 @@ function App() {
   const [game, setGame] = useState<GameState>()
   const [yourPlayerId, setYourPlayerId] = useState<PlayerId | undefined>()
   const [, setUnhandledRejection] = useState<string | null>(null)
+  const [selectingTarget, setSelectingTarget] = useState(false)
 
   useEffect(() => {
     Rune.initClient({
@@ -62,6 +63,11 @@ function App() {
         onUnhandled as EventListener
       )
   }, [])
+
+  // Reset target selection when shooting unit changes
+  useEffect(() => {
+    setSelectingTarget(false)
+  }, [game?.currentShootingUnit])
 
   if (!game) {
     // Rune only shows your game after an onChange() so no need for loading screen
@@ -264,27 +270,60 @@ function App() {
                   (game.currentShootingUnit.startsWith("p2") &&
                     yourPlayerId === playerIds[1])) && (
                   <>
-                    {game.availableTargets &&
-                    game.availableTargets.length > 1 ? (
-                      <>
-                        <p>Choose target:</p>
-                        <div>
-                          {game.availableTargets.map((target) => (
-                            <button
-                              key={target.unitKey}
-                              onClick={() =>
-                                Rune.actions.shootTarget(target.unitKey)
-                              }
-                            >
-                              {target.unitName} (Range: {target.distance})
-                            </button>
-                          ))}
-                        </div>
-                      </>
+                    {selectingTarget ? (
+                      // Step 2: Show target list
+                      game.availableTargets &&
+                      game.availableTargets.length > 0 ? (
+                        <>
+                          <p>Choose target:</p>
+                          <div>
+                            {game.availableTargets.map((target) => (
+                              <button
+                                key={target.unitKey}
+                                onClick={() =>
+                                  Rune.actions.shootTarget(target.unitKey)
+                                }
+                              >
+                                {target.unitName} (Range: {target.distance})
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        // This shouldn't happen if logic is correct
+                        <>
+                          <p>No targets available!</p>
+                          <button
+                            onClick={() => {
+                              setSelectingTarget(false)
+                              Rune.actions.shootTarget("")
+                            }}
+                          >
+                            Back
+                          </button>
+                        </>
+                      )
                     ) : (
-                      <button onClick={() => Rune.actions.shootTarget("")}>
-                        Shoot at closest enemy
-                      </button>
+                      <>
+                        {game.availableTargets &&
+                        game.availableTargets.length > 0 ? (
+                          <>
+                            <p>Targets available!</p>
+                            <button onClick={() => setSelectingTarget(true)}>
+                              Shoot!
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <p>No enemy unit in shooting range!</p>
+                            <button
+                              onClick={() => Rune.actions.shootTarget("")}
+                            >
+                              Skip Shooting
+                            </button>
+                          </>
+                        )}
+                      </>
                     )}
                   </>
                 )}

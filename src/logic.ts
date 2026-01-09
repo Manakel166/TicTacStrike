@@ -207,6 +207,105 @@ function generateTreeCells(
   return treeCells
 }
 
+function calculateAvailableTargets(
+  shooterPlayerId: string,
+  allPlayerIds: string[],
+  game: GameState,
+  shooterState: PlayerState,
+  opponentState: PlayerState,
+  isUnit1: boolean
+): Array<{
+  unitKey: string
+  distance: number
+  unitName: string
+}> {
+  const currentToken = isUnit1 ? shooterState.unit1 : shooterState.unit2
+  const opponent = allPlayerIds.find((p) => p !== shooterPlayerId)!
+
+  // Filter only non-destroyed opponent tokens
+  const aliveOpponentTokens: Array<{
+    unitKey: string
+    unitIndex: 1 | 2
+    token: TokenState
+    unitType: UnitType
+  }> = []
+  if (!opponentState.unit1.isDestroyed) {
+    aliveOpponentTokens.push({
+      unitKey: opponent === allPlayerIds[0] ? "p1_unit1" : "p2_unit1",
+      unitIndex: 1,
+      token: opponentState.unit1,
+      unitType: game.unitTypes[opponent][0],
+    })
+  }
+  if (!opponentState.unit2.isDestroyed) {
+    aliveOpponentTokens.push({
+      unitKey: opponent === allPlayerIds[0] ? "p1_unit2" : "p2_unit2",
+      unitIndex: 2,
+      token: opponentState.unit2,
+      unitType: game.unitTypes[opponent][1],
+    })
+  }
+
+  // Direction mapping for rear arc detection
+  const dirMap: { [k: string]: Orientation } = {
+    "-1,0": "top",
+    "-1,1": "topright",
+    "0,1": "right",
+    "1,1": "bottomright",
+    "1,0": "bottom",
+    "1,-1": "bottomleft",
+    "0,-1": "left",
+    "-1,-1": "topleft",
+  }
+
+  const opposite: { [k in Orientation]: Orientation } = {
+    top: "bottom",
+    topright: "bottomleft",
+    right: "left",
+    bottomright: "topleft",
+    bottom: "top",
+    bottomleft: "topright",
+    left: "right",
+    topleft: "bottomright",
+  }
+
+  // Find all targets in range (distance <= 8) and exclude rear-arc
+  const targetsInRange = aliveOpponentTokens.filter((opToken) => {
+    const dist = getDistance(currentToken.position, opToken.token.position)
+    if (dist > 8) return false
+
+    // Exclude if target is directly in the shooter's rear
+    const gridCols = 10
+    const fromRow = Math.floor(currentToken.position / gridCols)
+    const fromCol = currentToken.position % gridCols
+    const toRow = Math.floor(opToken.token.position / gridCols)
+    const toCol = opToken.token.position % gridCols
+    const rowDiff = Math.sign(toRow - fromRow)
+    const colDiff = Math.sign(toCol - fromCol)
+    const dirKey = `${rowDiff},${colDiff}`
+    const dir = dirMap[dirKey]
+    const shooterOri = currentToken.orientation
+    if (dir && shooterOri && dir === opposite[shooterOri]) {
+      return false
+    }
+    return true
+  })
+
+  // Sort by distance
+  targetsInRange.sort((a, b) => {
+    const distA = getDistance(currentToken.position, a.token.position)
+    const distB = getDistance(currentToken.position, b.token.position)
+    return distA - distB
+  })
+
+  // Return available targets for UI to display
+  return targetsInRange.map((t) => ({
+    unitKey: t.unitKey,
+    distance: getDistance(currentToken.position, t.token.position),
+    unitName: t.unitType.attributes.name,
+  }))
+}
+
 function shootAtTarget(
   selectedTarget: {
     unitKey: string
@@ -732,9 +831,25 @@ Rune.initLogic({
         // First player to shoot is the tactic loser (stored as first player index in tacticWinner)
         const firstShooterPlayerId =
           allPlayerIds[game.tacticWinner === allPlayerIds[1] ? 0 : 1]
+        const isFirstUnit1 = true // First shooter is always unit1
         game.currentShootingUnit =
           firstShooterPlayerId === allPlayerIds[0] ? "p1_unit1" : "p2_unit1"
         game.lastCombatMessage = null
+
+        // Calculate available targets for the first shooting unit
+        const firstShooterState = game.playerState[firstShooterPlayerId]
+        const firstShooterOpponent = allPlayerIds.find(
+          (p) => p !== firstShooterPlayerId
+        )!
+        const firstShooterOpponentState = game.playerState[firstShooterOpponent]
+        game.availableTargets = calculateAvailableTargets(
+          firstShooterPlayerId,
+          allPlayerIds,
+          game,
+          firstShooterState,
+          firstShooterOpponentState,
+          isFirstUnit1
+        )
 
         // Build shoot order - all units that have HP > 0 at start of shooting phase
         const shootOrderList: (
@@ -823,13 +938,28 @@ Rune.initLogic({
       const opponent = allPlayerIds.find((p) => p !== shooterPlayerId)!
       const opponentState = game.playerState[opponent]
 
-      // If we have available targets and targetUnitKey is provided, shoot at selected target
-      if (
-        targetUnitKey &&
-        game.availableTargets &&
-        game.availableTargets.length > 0
-      ) {
-        // Find the selected target in available targets
+      // Case 1: No targetUnitKey provided - this means "skip shooting"
+      if (!targetUnitKey) {
+        game.lastCombatMessage = {
+          attacker: attributes.name,
+          attackerUnitIndex: isUnit1 ? 1 : 2,
+          target: "NONE",
+          targetUnitIndex: 1,
+          range: "short",
+          shotRoll: 0,
+          shotDifficulty: 0,
+          isHit: false,
+          totalDamage: 0,
+          armorDamage: 0,
+          hpDamage: 0,
+        }
+      } else {
+        // Case 2: Target was selected - perform the shot
+        // Verify the selected target is in availableTargets
+        if (!game.availableTargets || game.availableTargets.length === 0) {
+          throw Rune.invalidAction()
+        }
+
         const selectedTargetInfo = game.availableTargets.find(
           (t) => t.unitKey === targetUnitKey
         )
@@ -846,52 +976,7 @@ Rune.initLogic({
         const selectedTargetType =
           game.unitTypes[opponent][isTargetUnit1 ? 0 : 1]
 
-        // Check rear arc: disallow shooting if target is directly behind the shooter
-        const gridCols = 10
-        const fromRow = Math.floor(currentToken.position / gridCols)
-        const fromCol = currentToken.position % gridCols
-        const toRow = Math.floor(selectedTarget.position / gridCols)
-        const toCol = selectedTarget.position % gridCols
-        const rowDiff = Math.sign(toRow - fromRow)
-        const colDiff = Math.sign(toCol - fromCol)
-        const dirKey = `${rowDiff},${colDiff}`
-        const dirMap: { [k: string]: Orientation } = {
-          "-1,0": "top",
-          "-1,1": "topright",
-          "0,1": "right",
-          "1,1": "bottomright",
-          "1,0": "bottom",
-          "1,-1": "bottomleft",
-          "0,-1": "left",
-          "-1,-1": "topleft",
-        }
-        const dir = dirMap[dirKey]
-        const dirs: Orientation[] = [
-          "top",
-          "topright",
-          "right",
-          "bottomright",
-          "bottom",
-          "bottomleft",
-          "left",
-          "topleft",
-        ]
-        const dirIndex = dir ? dirs.indexOf(dir) : -1
-        const shooterIndex = currentToken.orientation
-          ? dirs.indexOf(currentToken.orientation)
-          : -1
-        if (dirIndex !== -1 && shooterIndex !== -1) {
-          const oppIndex = (shooterIndex + 4) % dirs.length
-          const rearIndexes = [
-            (oppIndex + dirs.length - 1) % dirs.length,
-            oppIndex,
-            (oppIndex + 1) % dirs.length,
-          ]
-          if (rearIndexes.includes(dirIndex)) {
-            throw Rune.invalidAction()
-          }
-        }
-
+        // Perform the shot
         shootAtTarget(
           {
             unitKey: targetUnitKey,
@@ -904,150 +989,10 @@ Rune.initLogic({
           isUnit1,
           game
         )
-        game.availableTargets = []
-      } else if (game.availableTargets && game.availableTargets.length > 0) {
-        // We have multiple targets but no selection yet - don't proceed
-        throw Rune.invalidAction()
-      } else {
-        // No pre-selected target, evaluate all targets
-
-        // Filter only non-destroyed opponent tokens
-        const aliveOpponentTokens: Array<{
-          unitKey: string
-          unitIndex: 1 | 2
-          token: TokenState
-          unitType: UnitType
-        }> = []
-        if (!opponentState.unit1.isDestroyed) {
-          aliveOpponentTokens.push({
-            unitKey: opponent === allPlayerIds[0] ? "p1_unit1" : "p2_unit1",
-            unitIndex: 1,
-            token: opponentState.unit1,
-            unitType: game.unitTypes[opponent][0],
-          })
-        }
-        if (!opponentState.unit2.isDestroyed) {
-          aliveOpponentTokens.push({
-            unitKey: opponent === allPlayerIds[0] ? "p1_unit2" : "p2_unit2",
-            unitIndex: 2,
-            token: opponentState.unit2,
-            unitType: game.unitTypes[opponent][1],
-          })
-        }
-
-        // If no alive opponent tokens, just move to next shooter
-        if (aliveOpponentTokens.length === 0) {
-          // No valid targets at all
-          game.lastCombatMessage = {
-            attacker: attributes.name,
-            attackerUnitIndex: isUnit1 ? 1 : 2,
-            target: "NONE",
-            targetUnitIndex: 1,
-            range: "short",
-            shotRoll: 0,
-            shotDifficulty: 0,
-            isHit: false,
-            totalDamage: 0,
-            armorDamage: 0,
-            hpDamage: 0,
-          }
-          game.availableTargets = []
-        } else {
-          // Find all targets in range (distance <= 8) and exclude rear-arc (opposite of shooter orientation)
-          const dirMap: { [k: string]: Orientation } = {
-            "-1,0": "top",
-            "-1,1": "topright",
-            "0,1": "right",
-            "1,1": "bottomright",
-            "1,0": "bottom",
-            "1,-1": "bottomleft",
-            "0,-1": "left",
-            "-1,-1": "topleft",
-          }
-
-          const opposite: { [k in Orientation]: Orientation } = {
-            top: "bottom",
-            topright: "bottomleft",
-            right: "left",
-            bottomright: "topleft",
-            bottom: "top",
-            bottomleft: "topright",
-            left: "right",
-            topleft: "bottomright",
-          }
-
-          const targetsInRange = aliveOpponentTokens.filter((opToken) => {
-            const dist = getDistance(
-              currentToken.position,
-              opToken.token.position
-            )
-            if (dist > 8) return false
-
-            // Determine direction from shooter to target (sign of row/col difference)
-            const gridCols = 10
-            const fromRow = Math.floor(currentToken.position / gridCols)
-            const fromCol = currentToken.position % gridCols
-            const toRow = Math.floor(opToken.token.position / gridCols)
-            const toCol = opToken.token.position % gridCols
-            const rowDiff = Math.sign(toRow - fromRow)
-            const colDiff = Math.sign(toCol - fromCol)
-            const dirKey = `${rowDiff},${colDiff}`
-            const dir = dirMap[dirKey]
-
-            // Exclude if target is directly in the shooter's rear (opposite of shooter orientation)
-            const shooterOri = currentToken.orientation
-            if (dir && shooterOri && dir === opposite[shooterOri]) {
-              return false
-            }
-
-            return true
-          })
-
-          // Sort by distance
-          targetsInRange.sort((a, b) => {
-            const distA = getDistance(currentToken.position, a.token.position)
-            const distB = getDistance(currentToken.position, b.token.position)
-            return distA - distB
-          })
-
-          if (targetsInRange.length === 0) {
-            // No targets in range
-            game.lastCombatMessage = {
-              attacker: attributes.name,
-              attackerUnitIndex: isUnit1 ? 1 : 2,
-              target: aliveOpponentTokens[0].unitType.attributes.name,
-              targetUnitIndex: aliveOpponentTokens[0].unitIndex,
-              range: "short",
-              shotRoll: 0,
-              shotDifficulty: 0,
-              isHit: false,
-              totalDamage: 0,
-              armorDamage: 0,
-              hpDamage: 0,
-            }
-            game.availableTargets = []
-          } else if (targetsInRange.length === 1) {
-            // Only one target - shoot at it automatically
-            const selectedTarget = targetsInRange[0]
-            shootAtTarget(
-              selectedTarget,
-              currentToken,
-              attributes,
-              isUnit1,
-              game
-            )
-            game.availableTargets = []
-          } else {
-            // Multiple targets - let player choose
-            game.availableTargets = targetsInRange.map((t) => ({
-              unitKey: t.unitKey,
-              distance: getDistance(currentToken.position, t.token.position),
-              unitName: t.unitType.attributes.name,
-            }))
-            return // Wait for player to select a target
-          }
-        }
       }
+
+      // Clear available targets for the current shooter
+      game.availableTargets = []
 
       // Move to next shooter
       if (!game.shootOrder) {
@@ -1066,6 +1011,26 @@ Rune.initLogic({
       if (nextIndex < game.shootOrder.length) {
         // More units to shoot
         game.currentShootingUnit = game.shootOrder[nextIndex]
+
+        // Calculate available targets for the new shooting unit
+        const newIsUnit1 = game.currentShootingUnit.endsWith("_unit1")
+        const newShooterPlayerId = game.currentShootingUnit.startsWith("p1")
+          ? allPlayerIds[0]
+          : allPlayerIds[1]
+        const newShooterState = game.playerState[newShooterPlayerId]
+        const newOpponentPlayerId = allPlayerIds.find(
+          (p) => p !== newShooterPlayerId
+        )!
+        const newOpponentState = game.playerState[newOpponentPlayerId]
+
+        game.availableTargets = calculateAvailableTargets(
+          newShooterPlayerId,
+          allPlayerIds,
+          game,
+          newShooterState,
+          newOpponentState,
+          newIsUnit1
+        )
       } else {
         // All shooting is complete
         // Mark units as destroyed based on their HP
