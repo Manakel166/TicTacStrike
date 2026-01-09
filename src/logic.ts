@@ -181,7 +181,9 @@ function getRangeModifier(distance: number): number {
 }
 
 function roll2d6(): number {
-  return Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6) + 1
+  const die1 = Math.floor(Math.random() * 6) + 1
+  const die2 = Math.floor(Math.random() * 6) + 1
+  return die1 + die2
 }
 
 function generateTreeCells(
@@ -1182,8 +1184,8 @@ Rune.initLogic({
       if (conditions.turnLimitReached) {
         Rune.gameOver({
           players: {
-            [allPlayerIds[0]]: "WON",
-            [allPlayerIds[1]]: "WON",
+            [allPlayerIds[0]]: "TIE",
+            [allPlayerIds[1]]: "TIE",
           },
         })
         return
