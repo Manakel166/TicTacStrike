@@ -71,8 +71,10 @@ export interface GameState {
   playerIds: PlayerId[]
   movesLeftThisTurn: number
   lastCombatMessage: CombatMessage | null
+  unitsThatHaveMovedThisPhase?: ("p1_unit1" | "p1_unit2" | "p2_unit1" | "p2_unit2")[] // tracks which units have moved in current movement phase
   tacticPhaseRolls?: { [playerId: string]: number } // 2D6 rolls during tactic phase
   tacticWinner?: PlayerId // who won the tactic phase
+  tacticResultMessage?: string // message showing tactic winner and who starts
   currentShootingUnit?: string // "p1_unit1" | "p1_unit2" | "p2_unit1" | "p2_unit2"
   shootOrder?: ("p1_unit1" | "p2_unit1" | "p1_unit2" | "p2_unit2")[] // units that will shoot this phase, determined at phase start
   availableTargets?: Array<{
@@ -641,12 +643,18 @@ Rune.initLogic({
         const roll2 = game.tacticPhaseRolls[player2]
 
         game.tacticWinner = roll1 > roll2 ? player1 : player2
+        const loser = game.tacticWinner === player1 ? player2 : player1
+
+        // Set result message
+        const winnerName = game.tacticWinner === player1 ? "Player 1" : "Player 2"
+        const loserName = loser === player1 ? "Player 1" : "Player 2"
+        game.tacticResultMessage = `${winnerName} won tactics with a roll of ${game.tacticWinner === player1 ? roll1 : roll2}. ${loserName} will move first and shoot first.`
 
         // Transition to movement phase
         game.currentPhase = "movement"
+        game.unitsThatHaveMovedThisPhase = []
 
         // Winner plays second (so loser goes first)
-        const loser = game.tacticWinner === player1 ? player2 : player1
         const loserIsFirstPlayer = loser === allPlayerIds[0]
         game.currentTurn = loserIsFirstPlayer ? "p1_unit1" : "p2_unit1"
 
@@ -784,6 +792,14 @@ Rune.initLogic({
         throw Rune.invalidAction()
       }
 
+      // Mark current unit as having moved this phase
+      if (!game.unitsThatHaveMovedThisPhase) {
+        game.unitsThatHaveMovedThisPhase = []
+      }
+      if (!game.unitsThatHaveMovedThisPhase.includes(game.currentTurn)) {
+        game.unitsThatHaveMovedThisPhase.push(game.currentTurn)
+      }
+
       // Switch to next unit in movement, skipping destroyed units
       const turnOrder: ("p1_unit1" | "p2_unit1" | "p1_unit2" | "p2_unit2")[] = [
         "p1_unit1",
@@ -807,18 +823,21 @@ Rune.initLogic({
           ? game.playerState[nextPlayerId].unit1
           : game.playerState[nextPlayerId].unit2
 
-        // If this unit is not destroyed, use it
+        // If this unit is not destroyed, check if it has already moved
         if (!nextUnit.isDestroyed) {
-          game.currentTurn = nextTurn
-          break
+          // If this unit hasn't moved yet, it's next
+          if (!game.unitsThatHaveMovedThisPhase.includes(nextTurn)) {
+            game.currentTurn = nextTurn
+            break
+          }
         }
 
         // Otherwise, move to next unit
         nextIndex = (nextIndex + 1) % turnOrder.length
         skippedCount++
 
-        // If we've looped back to start, movement phase is complete
-        if (nextIndex === 0) {
+        // If we've checked all 4 units, movement phase is complete
+        if (skippedCount === 4) {
           isMovementComplete = true
           break
         }
@@ -827,12 +846,12 @@ Rune.initLogic({
       // Debug log: show turn switch
       if (typeof console !== "undefined") {
         console.log(
-          `[movement] switched to ${game.currentTurn} (nextIndex=${nextIndex})`
+          `[movement] switched to ${game.currentTurn} (nextIndex=${nextIndex}), moved: ${game.unitsThatHaveMovedThisPhase?.join(", ") || "none"}`
         )
       }
 
-      // Check if movement phase is complete (all units have moved or cycled through)
-      if (isMovementComplete || nextIndex === 0) {
+      // Check if movement phase is complete
+      if (isMovementComplete) {
         // Debug log: movement complete
         if (typeof console !== "undefined") {
           console.log(
@@ -842,6 +861,8 @@ Rune.initLogic({
 
         // Transition to shooting phase
         game.currentPhase = "shooting"
+        game.unitsThatHaveMovedThisPhase = undefined
+        
         // First player to shoot is the tactic loser (stored as first player index in tacticWinner)
         const firstShooterPlayerId =
           allPlayerIds[game.tacticWinner === allPlayerIds[1] ? 0 : 1]
@@ -908,10 +929,10 @@ Rune.initLogic({
         }
       } else {
         // Get the new active player's speed
+        const newIsUnit1 = game.currentTurn.endsWith("_unit1")
         const newPlayerTurn = game.currentTurn.startsWith("p1")
           ? allPlayerIds[0]
           : allPlayerIds[1]
-        const newIsUnit1 = game.currentTurn.endsWith("_unit1")
         const newUnitType = game.unitTypes[newPlayerTurn][newIsUnit1 ? 0 : 1]
         game.movesLeftThisTurn = newUnitType.attributes.speed
 

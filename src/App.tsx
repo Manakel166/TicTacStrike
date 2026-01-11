@@ -64,10 +64,12 @@ function App() {
       )
   }, [])
 
-  // Reset target selection when shooting unit changes
+  // Reset target selection when shooting unit changes (but only during shooting phase)
   useEffect(() => {
-    setSelectingTarget(false)
-  }, [game?.currentShootingUnit])
+    if (game?.currentPhase === "shooting") {
+      setSelectingTarget(false)
+    }
+  }, [game?.currentShootingUnit, game?.currentPhase])
 
   if (!game) {
     // Rune only shows your game after an onChange() so no need for loading screen
@@ -206,12 +208,9 @@ function App() {
                 : "waiting..."}
             </div>
           ))}
-          {game.tacticWinner && (
+          {game.tacticWinner && game.tacticResultMessage && (
             <p>
-              <strong>
-                {Rune.getPlayerInfo(game.tacticWinner).displayName}
-              </strong>{" "}
-              wins tactics and plays second!
+              <strong>{game.tacticResultMessage}</strong>
             </p>
           )}
           {yourPlayerId && !game.tacticPhaseRolls?.[yourPlayerId] && (
@@ -231,7 +230,7 @@ function App() {
         </div>
       )}
       {currentPhase === "movement" && (
-        <div id="movementPhase">
+        <div id="movementPhase" key={currentTurn}>
           <p>Movement Phase</p>
           <p>
             Current Unit: <strong>{currentTurn}</strong>
