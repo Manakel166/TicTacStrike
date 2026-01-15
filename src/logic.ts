@@ -11,6 +11,10 @@ export interface UnitAttributes {
   weaponShort: number
   weaponMedium: number
   weaponLong: number
+  pilot: "Recruit" | "Regular" | "Veteran" | "Elite" | "Hero"
+  tacticalValue: number
+  special: string[]
+  role: "scout" | "sniper" | "skirmisher" | "brawler" | "juggernaut"
 }
 
 export type Orientation =
@@ -30,6 +34,7 @@ export interface TokenState {
   isDestroyed: boolean
   orientation: Orientation
   recentHit?: "armor" | "hp"
+  heatLevel: number
 }
 
 export interface PlayerState {
@@ -411,7 +416,7 @@ Rune.initLogic({
       name: "Locust LCT-3M",
       attributes: {
         name: "Locust LCT-3M",
-        size: 2,
+        size: 1,
         evasion: 4,
         speed: 5,
         armor: 2,
@@ -420,6 +425,10 @@ Rune.initLogic({
         weaponShort: 2,
         weaponMedium: 1,
         weaponLong: 0,
+        pilot: "Recruit",
+        tacticalValue: 20,
+        special: ["AMS", "CASE"],
+        role: "scout",
       },
     }
 
@@ -436,6 +445,10 @@ Rune.initLogic({
         weaponShort: 1,
         weaponMedium: 1,
         weaponLong: 1,
+        pilot: "Recruit",
+        tacticalValue: 10,
+        special: ["ENE"],
+        role: "scout",
       },
     }
 
@@ -454,6 +467,7 @@ Rune.initLogic({
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
             orientation: "bottom",
+            heatLevel: 0,
           },
           unit2: {
             position: 0,
@@ -461,6 +475,7 @@ Rune.initLogic({
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
             orientation: "bottom",
+            heatLevel: 0,
           },
         },
         [allPlayerIds[1]]: {
@@ -470,6 +485,7 @@ Rune.initLogic({
             currentHitPoints: LCST.attributes.hitPoints,
             isDestroyed: false,
             orientation: "top",
+            heatLevel: 0,
           },
           unit2: {
             position: 99,
@@ -477,6 +493,7 @@ Rune.initLogic({
             currentHitPoints: WSP.attributes.hitPoints,
             isDestroyed: false,
             orientation: "top",
+            heatLevel: 0,
           },
         },
       },
