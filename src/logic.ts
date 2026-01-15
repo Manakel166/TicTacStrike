@@ -357,7 +357,18 @@ function shootAtTarget(
     const coverModifier = game.treeCells.includes(opponentToken.position)
       ? 1
       : 0
-    const shotDifficulty = opponentAttrs.evasion + rangeModifier + coverModifier
+
+    // Pilot skill modifier to shooting difficulty (higher = harder to hit)
+    const pilotModifiers: { [key in "Recruit" | "Regular" | "Veteran" | "Elite" | "Hero"]: number } = {
+      Recruit: 5,
+      Regular: 4,
+      Veteran: 3,
+      Elite: 2,
+      Hero: 1,
+    }
+    const pilotModifier = pilotModifiers[attackerAttrs.pilot]
+
+    const shotDifficulty = opponentAttrs.evasion + rangeModifier + coverModifier + pilotModifier
     const isHit = shotRoll >= shotDifficulty
 
     let armorDamage = 0
