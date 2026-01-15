@@ -123,78 +123,85 @@ function App() {
       {currentPhase === "deployment" && (
         <div id="deploymentPhase">
           <p>Unit Deployment (Select exactly 2 units)</p>
-          {playerIds.map((playerId) => (
-            <div key={playerId} style={{ marginBottom: "1vw" }}>
-              <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>
-              {yourPlayerId === playerId && (
-                <div style={{ marginTop: "0.5vw" }}>
-                  <div style={{ marginBottom: "0.5vw" }}>
-                    <button
-                      onClick={() =>
-                        Rune.actions.addUnitToRoster("Locust LCT-3M")
-                      }
-                      disabled={
-                        (game.deploymentRoster?.[playerId]?.length || 0) >= 2
-                      }
-                    >
-                      Add Locust LCT-3M
-                    </button>
-                    <button
-                      onClick={() =>
-                        Rune.actions.addUnitToRoster("Wasp WSP-3W")
-                      }
-                      disabled={
-                        (game.deploymentRoster?.[playerId]?.length || 0) >= 2
-                      }
-                    >
-                      Add Wasp WSP-3W
-                    </button>
-                  </div>
-                  <div style={{ marginBottom: "0.5vw" }}>
-                    <p>
-                      Your Roster (
-                      {game.deploymentRoster?.[playerId]?.length || 0}/2):
-                    </p>
-                    {game.deploymentRoster?.[playerId]?.map((unit, idx) => (
-                      <div key={idx} style={{ marginBottom: "0.3vw" }}>
-                        {unit}
-                        {game.deploymentRoster![playerId].length >= 1 && (
-                          <button
-                            onClick={() =>
-                              Rune.actions.removeUnitFromRoster(idx)
-                            }
-                            style={{ marginLeft: "0.5vw" }}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {game.deploymentRoster?.[playerId] &&
-                    game.deploymentRoster[playerId].length === 2 &&
-                    !game.deploymentConfirmed?.[playerId] && (
-                      <button onClick={() => Rune.actions.confirmDeployment()}>
-                        Confirm Roster
+          {playerIds.map((playerId) => {
+            const rosterUnits = game.deploymentRoster?.[playerId] || []
+            const getTacticalValue = (unitName: string) => {
+              if (unitName === "Locust LCT-3M") return 20
+              if (unitName === "Wasp WSP-3W") return 10
+              return 0
+            }
+            const totalValue = rosterUnits.reduce(
+              (sum, unit) => sum + getTacticalValue(unit),
+              0
+            )
+
+            return (
+              <div key={playerId} style={{ marginBottom: "1vw" }}>
+                <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>
+                {yourPlayerId === playerId && (
+                  <div style={{ marginTop: "0.5vw" }}>
+                    <div style={{ marginBottom: "0.5vw" }}>
+                      <button
+                        onClick={() =>
+                          Rune.actions.addUnitToRoster("Locust LCT-3M")
+                        }
+                        disabled={rosterUnits.length >= 2}
+                      >
+                        Add Locust LCT-3M (20 pts)
                       </button>
+                      <button
+                        onClick={() =>
+                          Rune.actions.addUnitToRoster("Wasp WSP-3W")
+                        }
+                        disabled={rosterUnits.length >= 2}
+                      >
+                        Add Wasp WSP-3W (10 pts)
+                      </button>
+                    </div>
+                    <div style={{ marginBottom: "0.5vw" }}>
+                      <p>
+                        Your Roster ({rosterUnits.length}/2) - Total: {totalValue}{" "}
+                        pts:
+                      </p>
+                      {rosterUnits.map((unit, idx) => (
+                        <div key={idx} style={{ marginBottom: "0.3vw" }}>
+                          {unit} ({getTacticalValue(unit)} pts)
+                          {rosterUnits.length >= 1 && (
+                            <button
+                              onClick={() =>
+                                Rune.actions.removeUnitFromRoster(idx)
+                              }
+                              style={{ marginLeft: "0.5vw" }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    {rosterUnits.length === 2 &&
+                      !game.deploymentConfirmed?.[playerId] && (
+                        <button onClick={() => Rune.actions.confirmDeployment()}>
+                          Confirm Roster
+                        </button>
+                      )}
+                    {game.deploymentConfirmed?.[playerId] && (
+                      <p style={{ color: "gold" }}>
+                        ✓ Ready with {rosterUnits.length} unit(s) - {totalValue}{" "}
+                        pts
+                      </p>
                     )}
-                  {game.deploymentConfirmed?.[playerId] && (
+                  </div>
+                )}
+                {yourPlayerId !== playerId &&
+                  game.deploymentConfirmed?.[playerId] && (
                     <p style={{ color: "gold" }}>
-                      ✓ Ready with {game.deploymentRoster?.[playerId]?.length}{" "}
-                      unit(s)
+                      ✓ Ready with {rosterUnits.length} unit(s)
                     </p>
                   )}
-                </div>
-              )}
-              {yourPlayerId !== playerId &&
-                game.deploymentConfirmed?.[playerId] && (
-                  <p style={{ color: "gold" }}>
-                    ✓ Ready with {game.deploymentRoster?.[playerId]?.length}{" "}
-                    unit(s)
-                  </p>
-                )}
-            </div>
-          ))}
+              </div>
+            )
+          })}
         </div>
       )}
       {currentPhase === "tactics" && (
