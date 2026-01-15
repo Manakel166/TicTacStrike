@@ -428,10 +428,10 @@ Rune.initLogic({
       attributes: {
         name: "Locust LCT-3M",
         size: 1,
-        evasion: 4,
-        speed: 5,
+        evasion: 3,
+        speed: 4,
         armor: 2,
-        hitPoints: 1,
+        hitPoints: 2,
         canMoveDiagonally: false,
         weaponShort: 2,
         weaponMedium: 1,
