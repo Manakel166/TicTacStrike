@@ -54,9 +54,9 @@ export interface CombatMessage {
   target: string
   targetUnitIndex: 1 | 2
   range: "short" | "medium" | "long"
-  shotRoll: number
+  pilotDie: number
   shotDifficulty: number
-  isHit: boolean
+  damageDiceRolls: number[]
   totalDamage: number
   armorDamage: number
   hpDamage: number
@@ -409,8 +409,8 @@ function shootAtTarget(
   }
 
   if (damage > 0) {
-    // Roll to hit
-    const shotRoll = roll2d6()
+    // Pilot dice mechanics
+    const pilotDie = Math.floor(Math.random() * 6) + 1 // Roll 1D6 for pilot
     const rangeModifier = getRangeModifier(distance)
     const coverModifier = game.treeCells.includes(opponentToken.position)
       ? 1
@@ -427,17 +427,28 @@ function shootAtTarget(
     const pilotModifier = pilotModifiers[attackerAttrs.pilot]
 
     const shotDifficulty = opponentAttrs.evasion + rangeModifier + coverModifier + pilotModifier
-    const isHit = shotRoll >= shotDifficulty
+
+    // Roll damage dice and count hits
+    let totalDamageDealt = 0
+    const damageDiceRolls: number[] = []
+    for (let i = 0; i < damage; i++) {
+      const damageDie = Math.floor(Math.random() * 6) + 1
+      damageDiceRolls.push(damageDie)
+      const combinedRoll = pilotDie + damageDie
+      if (combinedRoll >= shotDifficulty) {
+        totalDamageDealt++
+      }
+    }
 
     let armorDamage = 0
     let hpDamage = 0
 
-    if (isHit) {
+    if (totalDamageDealt > 0) {
       // Apply damage in real time (armor first, then HP)
-      armorDamage = Math.min(damage, opponentToken.currentArmor)
+      armorDamage = Math.min(totalDamageDealt, opponentToken.currentArmor)
       opponentToken.currentArmor -= armorDamage
 
-      const remainingDamage = damage - armorDamage
+      const remainingDamage = totalDamageDealt - armorDamage
       if (remainingDamage > 0) {
         opponentToken.currentHitPoints -= remainingDamage
         hpDamage = remainingDamage
@@ -466,10 +477,10 @@ function shootAtTarget(
       target: opponentAttrs.name,
       targetUnitIndex: selectedTarget.unitIndex,
       range: rangeType,
-      shotRoll,
+      pilotDie,
       shotDifficulty,
-      isHit,
-      totalDamage: isHit ? damage : 0,
+      damageDiceRolls,
+      totalDamage: totalDamageDealt,
       armorDamage,
       hpDamage,
       damageRating: damage,

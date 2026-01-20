@@ -429,18 +429,20 @@ function App() {
               </span>
             )}
             <br />
+            Pilot Die: <strong>{game.lastCombatMessage.pilotDie}</strong> + Damage Dice:{" "}
+            <strong>[{game.lastCombatMessage.damageDiceRolls.join(", ")}]</strong>
+            <br />
             Difficulty: {game.lastCombatMessage.evasion} (evasion) +{" "}
             {game.lastCombatMessage.rangeModifier} (range) +{" "}
             {game.lastCombatMessage.coverModifier} (cover) +{" "}
             {game.lastCombatMessage.pilotModifier} (pilot) ={" "}
             <strong>{game.lastCombatMessage.shotDifficulty}</strong>
             <br />
-            Roll: <strong>{game.lastCombatMessage.shotRoll}</strong> vs
-            Difficulty: <strong>{game.lastCombatMessage.shotDifficulty}</strong>
-            {game.lastCombatMessage.isHit ? (
+            {game.lastCombatMessage.totalDamage > 0 ? (
               <>
-                {" "}
-                <span style={{ color: "green" }}>HIT!</span>
+                <span style={{ color: "green" }}>
+                  Hits: <strong>{game.lastCombatMessage.totalDamage}</strong> damage
+                </span>
                 <br />
                 Inflicts{" "}
                 <strong>{game.lastCombatMessage.totalDamage} damage</strong> (
@@ -448,7 +450,7 @@ function App() {
                 {game.lastCombatMessage.hpDamage} HP)
               </>
             ) : (
-              <span style={{ color: "red" }}> MISS!</span>
+              <span style={{ color: "red" }}>NO DAMAGE!</span>
             )}
           </p>
         </div>
