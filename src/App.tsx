@@ -16,6 +16,8 @@ import locustBlue from "./assets/Locust LCT-3M_BLUE.png"
 import locustGreen from "./assets/Locust LCT-3M_GREEN.png"
 import waspBlue from "./assets/Wasp WSP-3W_BLUE.png"
 import waspGreen from "./assets/Wasp WSP-3W_GREEN.png"
+import pouncerBlue from "./assets/Pouncer Prime_BLUE.png"
+import pouncerGreen from "./assets/Pouncer Prime_GREEN.png"
 import xSvg from "./assets/x.svg"
 import oSvg from "./assets/o.svg"
 import noShootIcon from "./assets/NO_SHOOT.png"
@@ -128,6 +130,7 @@ function App() {
             const getTacticalValue = (unitName: string) => {
               if (unitName === "Locust LCT-3M") return 20
               if (unitName === "Wasp WSP-3W") return 10
+              if (unitName === "Pouncer Prime") return 31
               return 0
             }
             const totalValue = rosterUnits.reduce(
@@ -156,6 +159,14 @@ function App() {
                         disabled={rosterUnits.length >= 2}
                       >
                         Add Wasp WSP-3W (10 pts)
+                      </button>
+                      <button
+                        onClick={() =>
+                          Rune.actions.addUnitToRoster("Pouncer Prime")
+                        }
+                        disabled={rosterUnits.length >= 2}
+                      >
+                        Add Pouncer Prime (31 pts)
                       </button>
                     </div>
                     <div style={{ marginBottom: "0.5vw" }}>
@@ -517,6 +528,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
   const assetMap: { [key: string]: [string, string] } = {
     "Locust LCT-3M": [locustBlue, locustGreen],
     "Wasp WSP-3W": [waspBlue, waspGreen],
+    "Pouncer Prime": [pouncerBlue, pouncerGreen],
   }
 
   const isPlayer1Turn = currentTurn.startsWith("p1")

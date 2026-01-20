@@ -15,6 +15,7 @@ export interface UnitAttributes {
   tacticalValue: number
   special: string[]
   role: "scout" | "sniper" | "skirmisher" | "brawler" | "juggernaut"
+  overheat: number
 }
 
 export type Orientation =
@@ -64,6 +65,7 @@ export interface CombatMessage {
 export interface GameState {
   playerState: { [playerId: string]: PlayerState }
   unitTypes: { [playerId: string]: [UnitType, UnitType] } // unit1 and unit2 types for each player
+  availableUnits?: UnitType[] // available unit types for deployment selection
   treeCells: number[]
   currentPhase:
     | "deployment"
@@ -440,6 +442,7 @@ Rune.initLogic({
         tacticalValue: 20,
         special: ["AMS", "CASE"],
         role: "scout",
+        overheat: 0,
       },
     }
 
@@ -460,6 +463,28 @@ Rune.initLogic({
         tacticalValue: 10,
         special: ["ENE"],
         role: "scout",
+        overheat: 0,
+      },
+    }
+
+    const PMP: UnitType = {
+      name: "Pouncer Prime",
+      attributes: {
+        name: "Pouncer Prime",
+        size: 2,
+        evasion: 2,
+        speed: 3,
+        armor: 4,
+        hitPoints: 2,
+        canMoveDiagonally: true,
+        weaponShort: 3,
+        weaponMedium: 3,
+        weaponLong: 3,
+        pilot: "Recruit",
+        tacticalValue: 31,
+        special: ["ENE", "OMNI", "OVL"],
+        role: "sniper",
+        overheat: 1,
       },
     }
 
@@ -509,6 +534,7 @@ Rune.initLogic({
         },
       },
       unitTypes,
+      availableUnits: [LCST, WSP, PMP],
       treeCells: generateTreeCells(10, [0, 1, 10, 11, 138, 139, 148, 149], 15),
       currentPhase: "deployment",
       currentTurn: "p1_unit1",
@@ -603,11 +629,8 @@ Rune.initLogic({
 
       // Map roster selection strings to actual UnitType objects (support both short codes and full names)
       const mapToUnitType = (name?: string) => {
-        // Collect known unit types from game.unitTypes
-        const known: UnitType[] = []
-        for (const key in game.unitTypes) {
-          known.push(...game.unitTypes[key])
-        }
+        // Collect known unit types from availableUnits
+        const known = game.availableUnits || []
         if (known.length === 0) {
           throw new Error("No known unit types available")
         }
@@ -616,7 +639,7 @@ Rune.initLogic({
 
         // Accept short codes as well
         const short =
-          name === "LCST" ? "Locust" : name === "WSP" ? "Wasp" : name
+          name === "LCST" ? "Locust" : name === "WSP" ? "Wasp" : name === "PMP" ? "Pouncer" : name
 
         const found = known.find(
           (u) => u.name.startsWith(short) || u.name === name
