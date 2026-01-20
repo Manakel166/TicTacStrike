@@ -57,6 +57,7 @@ export interface CombatMessage {
   pilotDie: number
   shotDifficulty: number
   damageDiceRolls: number[]
+  criticalHits: number[]
   totalDamage: number
   armorDamage: number
   hpDamage: number
@@ -428,15 +429,22 @@ function shootAtTarget(
 
     const shotDifficulty = opponentAttrs.evasion + rangeModifier + coverModifier + pilotModifier
 
-    // Roll damage dice and count hits
+    // Roll damage dice and count hits, including critical hits
     let totalDamageDealt = 0
     const damageDiceRolls: number[] = []
+    const criticalHits: number[] = []
     for (let i = 0; i < damage; i++) {
       const damageDie = Math.floor(Math.random() * 6) + 1
       damageDiceRolls.push(damageDie)
       const combinedRoll = pilotDie + damageDie
       if (combinedRoll >= shotDifficulty) {
-        totalDamageDealt++
+        // Check for critical hit (sum of 12)
+        if (combinedRoll === 12) {
+          criticalHits.push(i) // Track index of critical hit
+          totalDamageDealt += 2 // Double damage for critical hit
+        } else {
+          totalDamageDealt++
+        }
       }
     }
 
@@ -480,6 +488,7 @@ function shootAtTarget(
       pilotDie,
       shotDifficulty,
       damageDiceRolls,
+      criticalHits,
       totalDamage: totalDamageDealt,
       armorDamage,
       hpDamage,

@@ -430,7 +430,29 @@ function App() {
             )}
             <br />
             Pilot Die: <strong>{game.lastCombatMessage.pilotDie}</strong> + Damage Dice:{" "}
-            <strong>[{game.lastCombatMessage.damageDiceRolls.join(", ")}]</strong>
+            <strong>
+              [
+              {game.lastCombatMessage.damageDiceRolls.map((roll, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    color: game.lastCombatMessage.criticalHits.includes(idx)
+                      ? "red"
+                      : "inherit",
+                    fontWeight: game.lastCombatMessage.criticalHits.includes(idx)
+                      ? "bold"
+                      : "normal",
+                  }}
+                >
+                  {roll}
+                  {game.lastCombatMessage.criticalHits.includes(idx) && "✦"}
+                  {idx < game.lastCombatMessage.damageDiceRolls.length - 1
+                    ? ", "
+                    : ""}
+                </span>
+              ))}
+              ]
+            </strong>
             <br />
             Difficulty: {game.lastCombatMessage.evasion} (evasion) +{" "}
             {game.lastCombatMessage.rangeModifier} (range) +{" "}
@@ -443,6 +465,12 @@ function App() {
                 <span style={{ color: "green" }}>
                   Hits: <strong>{game.lastCombatMessage.totalDamage}</strong> damage
                 </span>
+                {game.lastCombatMessage.criticalHits.length > 0 && (
+                  <span style={{ color: "red", marginLeft: "0.5em" }}>
+                    ({game.lastCombatMessage.criticalHits.length} Critical Hit
+                    {game.lastCombatMessage.criticalHits.length > 1 ? "s" : ""}!)
+                  </span>
+                )}
                 <br />
                 Inflicts{" "}
                 <strong>{game.lastCombatMessage.totalDamage} damage</strong> (
