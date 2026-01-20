@@ -421,6 +421,20 @@ function App() {
             {game.lastCombatMessage.targetUnitIndex}) at{" "}
             {game.lastCombatMessage.range} range
             <br />
+            Damage Rating: <strong>{game.lastCombatMessage.damageRating}</strong>
+            {game.lastCombatMessage.rearBonus > 0 && (
+              <span style={{ color: "orange" }}>
+                {" "}
+                (+{game.lastCombatMessage.rearBonus} rear bonus)
+              </span>
+            )}
+            <br />
+            Difficulty: {game.lastCombatMessage.evasion} (evasion) +{" "}
+            {game.lastCombatMessage.rangeModifier} (range) +{" "}
+            {game.lastCombatMessage.coverModifier} (cover) +{" "}
+            {game.lastCombatMessage.pilotModifier} (pilot) ={" "}
+            <strong>{game.lastCombatMessage.shotDifficulty}</strong>
+            <br />
             Roll: <strong>{game.lastCombatMessage.shotRoll}</strong> vs
             Difficulty: <strong>{game.lastCombatMessage.shotDifficulty}</strong>
             {game.lastCombatMessage.isHit ? (

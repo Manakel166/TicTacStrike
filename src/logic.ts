@@ -60,6 +60,12 @@ export interface CombatMessage {
   totalDamage: number
   armorDamage: number
   hpDamage: number
+  damageRating: number
+  evasion: number
+  rangeModifier: number
+  coverModifier: number
+  pilotModifier: number
+  rearBonus: number
 }
 
 export interface GameState {
@@ -345,12 +351,62 @@ function shootAtTarget(
   const opponentAttrs = selectedTarget.unitType.attributes
   const distance = getDistance(currentToken.position, opponentToken.position)
 
-  const damage = calculateDamage(
+  let damage = calculateDamage(
     distance,
     attackerAttrs.weaponShort,
     attackerAttrs.weaponMedium,
     attackerAttrs.weaponLong
   )
+
+  // Check if shooter is in target's rear arc for damage bonus
+  const gridCols = 10
+  const targetRow = Math.floor(opponentToken.position / gridCols)
+  const targetCol = opponentToken.position % gridCols
+  const shooterRow = Math.floor(currentToken.position / gridCols)
+  const shooterCol = currentToken.position % gridCols
+  const rowDiff = Math.sign(shooterRow - targetRow)
+  const colDiff = Math.sign(shooterCol - targetCol)
+  const dirKey = `${rowDiff},${colDiff}`
+
+  const dirMap: { [k: string]: Orientation } = {
+    "-1,0": "top",
+    "-1,1": "topright",
+    "0,1": "right",
+    "1,1": "bottomright",
+    "1,0": "bottom",
+    "1,-1": "bottomleft",
+    "0,-1": "left",
+    "-1,-1": "topleft",
+  }
+  const shooterDir = dirMap[dirKey]
+  const dirs: Orientation[] = [
+    "top",
+    "topright",
+    "right",
+    "bottomright",
+    "bottom",
+    "bottomleft",
+    "left",
+    "topleft",
+  ]
+  const shooterDirIndex = shooterDir ? dirs.indexOf(shooterDir) : -1
+  const targetOriIndex = opponentToken.orientation
+    ? dirs.indexOf(opponentToken.orientation)
+    : -1
+
+  let rearBonus = 0
+  if (shooterDirIndex !== -1 && targetOriIndex !== -1) {
+    const targetRearIndex = (targetOriIndex + 4) % dirs.length
+    const rearArcIndexes = [
+      (targetRearIndex + dirs.length - 1) % dirs.length,
+      targetRearIndex,
+      (targetRearIndex + 1) % dirs.length,
+    ]
+    if (rearArcIndexes.includes(shooterDirIndex)) {
+      rearBonus = 1 // Damage bonus for rear arc shot
+      damage += rearBonus
+    }
+  }
 
   if (damage > 0) {
     // Roll to hit
@@ -416,6 +472,12 @@ function shootAtTarget(
       totalDamage: isHit ? damage : 0,
       armorDamage,
       hpDamage,
+      damageRating: damage,
+      evasion: opponentAttrs.evasion,
+      rangeModifier,
+      coverModifier,
+      pilotModifier,
+      rearBonus,
     }
   }
 }
