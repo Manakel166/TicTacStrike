@@ -1026,19 +1026,7 @@ Rune.initLogic({
 
       // Case 1: No targetUnitKey provided - this means "skip shooting"
       if (!targetUnitKey) {
-        game.lastCombatMessage = {
-          attacker: attributes.name,
-          attackerUnitIndex: isUnit1 ? 1 : 2,
-          target: "NONE",
-          targetUnitIndex: 1,
-          range: "short",
-          shotRoll: 0,
-          shotDifficulty: 0,
-          isHit: false,
-          totalDamage: 0,
-          armorDamage: 0,
-          hpDamage: 0,
-        }
+        game.lastCombatMessage = null
       } else {
         // Case 2: Target was selected - perform the shot
         // Verify the selected target is in availableTargets

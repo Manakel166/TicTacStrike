@@ -90,6 +90,16 @@ function App() {
     return null
   }
 
+  // Format unit display consistently: "UnitType (unitId)"
+  const formatUnitDisplay = (unitId: string) => {
+    if (!unitId) return ""
+    const isUnit1 = unitId.endsWith("_unit1")
+    const playerId = unitId.startsWith("p1") ? playerIds[0] : playerIds[1]
+    const unitType = game.unitTypes?.[playerId]?.[isUnit1 ? 0 : 1]
+    const unitName = unitType?.attributes.name || "Unknown"
+    return `${unitName} (${unitId})`
+  }
+
   return (
     <>
       <div id="phaseInfo">
@@ -109,11 +119,7 @@ function App() {
         {currentPhase === "shooting" && game.currentShootingUnit && (
           <span>
             {" "}
-            -{" "}
-            {game.currentShootingUnit.startsWith("p1")
-              ? Rune.getPlayerInfo(playerIds[0]).displayName
-              : Rune.getPlayerInfo(playerIds[1]).displayName}{" "}
-            shooting
+            - {formatUnitDisplay(game.currentShootingUnit)} shoots
           </span>
         )}
       </div>
@@ -251,7 +257,7 @@ function App() {
         <div id="movementPhase" key={currentTurn}>
           <p>Movement Phase</p>
           <p>
-            Current Unit: <strong>{currentTurn}</strong>
+            Current Unit: <strong>{formatUnitDisplay(currentTurn)}</strong>
           </p>
           <p>
             Moves Left: <strong>{game.movesLeftThisTurn}</strong>
