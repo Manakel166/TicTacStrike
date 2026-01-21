@@ -30,6 +30,7 @@ function App() {
   const [yourPlayerId, setYourPlayerId] = useState<PlayerId | undefined>()
   const [, setUnhandledRejection] = useState<string | null>(null)
   const [selectingTarget, setSelectingTarget] = useState(false)
+  const [selectedOverheat, setSelectedOverheat] = useState(0)
 
   useEffect(() => {
     Rune.initClient({
@@ -117,10 +118,7 @@ function App() {
           <span> - {getFirstPlayer()} starts</span>
         )}
         {currentPhase === "shooting" && game.currentShootingUnit && (
-          <span>
-            {" "}
-            - {formatUnitDisplay(game.currentShootingUnit)} shoots
-          </span>
+          <span> - {formatUnitDisplay(game.currentShootingUnit)} shoots</span>
         )}
       </div>
       <div id="board">
@@ -177,8 +175,8 @@ function App() {
                     </div>
                     <div style={{ marginBottom: "0.5vw" }}>
                       <p>
-                        Your Roster ({rosterUnits.length}/2) - Total: {totalValue}{" "}
-                        pts:
+                        Your Roster ({rosterUnits.length}/2) - Total:{" "}
+                        {totalValue} pts:
                       </p>
                       {rosterUnits.map((unit, idx) => (
                         <div key={idx} style={{ marginBottom: "0.3vw" }}>
@@ -198,7 +196,9 @@ function App() {
                     </div>
                     {rosterUnits.length === 2 &&
                       !game.deploymentConfirmed?.[playerId] && (
-                        <button onClick={() => Rune.actions.confirmDeployment()}>
+                        <button
+                          onClick={() => Rune.actions.confirmDeployment()}
+                        >
                           Confirm Roster
                         </button>
                       )}
@@ -294,22 +294,71 @@ function App() {
                     yourPlayerId === playerIds[1])) && (
                   <>
                     {selectingTarget ? (
-                      // Step 2: Show target list
+                      // Step 2: Show target list with overheat controls
                       game.availableTargets &&
                       game.availableTargets.length > 0 ? (
                         <>
                           <p>Choose target:</p>
                           <div>
-                            {game.availableTargets.map((target) => (
-                              <button
-                                key={target.unitKey}
-                                onClick={() =>
-                                  Rune.actions.shootTarget(target.unitKey)
-                                }
-                              >
-                                {target.unitName} (Range: {target.distance})
-                              </button>
-                            ))}
+                            {game.availableTargets.map((target) => {
+                              // Determine if overheat is allowed (short or medium range)
+                              const isShortOrMedium = target.distance <= 5
+                              const currentShooter = game.currentShootingUnit
+                              const isShooterUnit1 =
+                                currentShooter?.endsWith("_unit1")
+                              const shooterPlayerId =
+                                currentShooter?.startsWith("p1")
+                                  ? game.playerIds[0]
+                                  : game.playerIds[1]
+                              const shooterUnitType =
+                                game.unitTypes[shooterPlayerId][
+                                  isShooterUnit1 ? 0 : 1
+                                ]
+                              const maxOverheat =
+                                shooterUnitType?.attributes.overheat || 0
+
+                              return (
+                                <div key={target.unitKey}>
+                                  <div>
+                                    <button
+                                      onClick={() =>
+                                        Rune.actions.shootTarget({
+                                          targetUnitKey: target.unitKey,
+                                          overheat: selectedOverheat,
+                                        })
+                                      }
+                                    >
+                                      {target.unitName} (Range:{" "}
+                                      {target.distance})
+                                    </button>
+                                  </div>
+                                  {isShortOrMedium && maxOverheat > 0 && (
+                                    <div
+                                      style={{
+                                        marginLeft: "20px",
+                                        marginBottom: "10px",
+                                      }}
+                                    >
+                                      <label>
+                                        Overheat (0-{maxOverheat}):{" "}
+                                        <input
+                                          type="range"
+                                          min="0"
+                                          max={maxOverheat}
+                                          value={selectedOverheat}
+                                          onChange={(e) =>
+                                            setSelectedOverheat(
+                                              parseInt(e.target.value)
+                                            )
+                                          }
+                                        />
+                                        {selectedOverheat}
+                                      </label>
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
                           </div>
                         </>
                       ) : (
@@ -319,7 +368,10 @@ function App() {
                           <button
                             onClick={() => {
                               setSelectingTarget(false)
-                              Rune.actions.shootTarget("")
+                              setSelectedOverheat(0)
+                              Rune.actions.shootTarget({
+                                targetUnitKey: "",
+                              })
                             }}
                           >
                             Back
@@ -332,7 +384,12 @@ function App() {
                         game.availableTargets.length > 0 ? (
                           <>
                             <p>Targets available!</p>
-                            <button onClick={() => setSelectingTarget(true)}>
+                            <button
+                              onClick={() => {
+                                setSelectingTarget(true)
+                                setSelectedOverheat(0)
+                              }}
+                            >
                               Shoot!
                             </button>
                           </>
@@ -340,7 +397,11 @@ function App() {
                           <>
                             <p>No enemy unit in shooting range!</p>
                             <button
-                              onClick={() => Rune.actions.shootTarget("")}
+                              onClick={() =>
+                                Rune.actions.shootTarget({
+                                  targetUnitKey: "",
+                                })
+                              }
                             >
                               Skip Shooting
                             </button>
@@ -412,77 +473,89 @@ function App() {
           )}
         </div>
       )}
-      {game.lastCombatMessage && (
-        <div id="combatMessage">
-          <p>
-            <strong>{game.lastCombatMessage.attacker}</strong> (Unit{" "}
-            {game.lastCombatMessage.attackerUnitIndex}) fires at{" "}
-            <strong>{game.lastCombatMessage.target}</strong> (Unit{" "}
-            {game.lastCombatMessage.targetUnitIndex}) at{" "}
-            {game.lastCombatMessage.range} range
-            <br />
-            Damage Rating: <strong>{game.lastCombatMessage.damageRating}</strong>
-            {game.lastCombatMessage.rearBonus > 0 && (
-              <span style={{ color: "orange" }}>
-                {" "}
-                (+{game.lastCombatMessage.rearBonus} rear bonus)
-              </span>
-            )}
-            <br />
-            Pilot Die: <strong>{game.lastCombatMessage.pilotDie}</strong> + Damage Dice:{" "}
-            <strong>
-              [
-              {game.lastCombatMessage.damageDiceRolls.map((roll, idx) => (
-                <span
-                  key={idx}
-                  style={{
-                    color: game.lastCombatMessage.criticalHits.includes(idx)
-                      ? "red"
-                      : "inherit",
-                    fontWeight: game.lastCombatMessage.criticalHits.includes(idx)
-                      ? "bold"
-                      : "normal",
-                  }}
-                >
-                  {roll}
-                  {game.lastCombatMessage.criticalHits.includes(idx) && "✦"}
-                  {idx < game.lastCombatMessage.damageDiceRolls.length - 1
-                    ? ", "
-                    : ""}
-                </span>
-              ))}
-              ]
-            </strong>
-            <br />
-            Difficulty: {game.lastCombatMessage.evasion} (evasion) +{" "}
-            {game.lastCombatMessage.rangeModifier} (range) +{" "}
-            {game.lastCombatMessage.coverModifier} (cover) +{" "}
-            {game.lastCombatMessage.pilotModifier} (pilot) ={" "}
-            <strong>{game.lastCombatMessage.shotDifficulty}</strong>
-            <br />
-            {game.lastCombatMessage.totalDamage > 0 ? (
-              <>
-                <span style={{ color: "green" }}>
-                  Hits: <strong>{game.lastCombatMessage.totalDamage}</strong> damage
-                </span>
-                {game.lastCombatMessage.criticalHits.length > 0 && (
-                  <span style={{ color: "red", marginLeft: "0.5em" }}>
-                    ({game.lastCombatMessage.criticalHits.length} Critical Hit
-                    {game.lastCombatMessage.criticalHits.length > 1 ? "s" : ""}!)
+      {game.lastCombatMessage &&
+        (() => {
+          const msg = game.lastCombatMessage
+          return (
+            <div id="combatMessage">
+              <p>
+                <strong>{msg.attacker}</strong> (Unit {msg.attackerUnitIndex})
+                fires at <strong>{msg.target}</strong> (Unit{" "}
+                {msg.targetUnitIndex}) at {msg.range} range
+                <br />
+                Damage Rating: <strong>{msg.damageRating}</strong>
+                {msg.rearBonus > 0 && (
+                  <span style={{ color: "orange" }}>
+                    {" "}
+                    (+{msg.rearBonus} rear bonus)
+                  </span>
+                )}
+                {msg.overheatUsed > 0 && (
+                  <span style={{ color: "red" }}>
+                    {" "}
+                    (+{msg.overheatUsed} overheat)
                   </span>
                 )}
                 <br />
-                Inflicts{" "}
-                <strong>{game.lastCombatMessage.totalDamage} damage</strong> (
-                {game.lastCombatMessage.armorDamage} armor,{" "}
-                {game.lastCombatMessage.hpDamage} HP)
-              </>
-            ) : (
-              <span style={{ color: "red" }}>NO DAMAGE!</span>
-            )}
-          </p>
-        </div>
-      )}
+                Pilot Die: <strong>{msg.pilotDie}</strong> + Damage Dice:{" "}
+                <strong>
+                  [
+                  {msg.damageDiceRolls.map((roll, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        color: msg.criticalHits.includes(idx)
+                          ? "red"
+                          : "inherit",
+                        fontWeight: msg.criticalHits.includes(idx)
+                          ? "bold"
+                          : "normal",
+                      }}
+                    >
+                      {roll}
+                      {msg.criticalHits.includes(idx) && "✦"}
+                      {idx < msg.damageDiceRolls.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                  ]
+                </strong>
+                <br />
+                Difficulty: {msg.evasion} (evasion) + {msg.rangeModifier}{" "}
+                (range) + {msg.coverModifier} (cover) + {msg.pilotModifier}{" "}
+                (pilot)
+                {msg.heatPenalty > 0 && (
+                  <>
+                    {" "}
+                    + {msg.heatPenalty}{" "}
+                    <span style={{ color: "red" }}>(heat)</span>
+                  </>
+                )}
+                {" = "}
+                <strong>{msg.shotDifficulty}</strong>
+                <br />
+                {msg.totalDamage > 0 ? (
+                  <>
+                    <span style={{ color: "green" }}>
+                      Hits: <strong>{msg.totalDamage}</strong> damage
+                    </span>
+                    {msg.criticalHits.length > 0 && (
+                      <span style={{ color: "red", marginLeft: "0.5em" }}>
+                        ({msg.criticalHits.length} Critical Hit
+                        {msg.criticalHits.length > 1 ? "s" : ""}
+                        !)
+                      </span>
+                    )}
+                    <br />
+                    Inflicts <strong>{msg.totalDamage} damage</strong> (
+                    {msg.armorDamage} armor, {msg.hpDamage} HP)
+                  </>
+                ) : (
+                  <span style={{ color: "red" }}>NO DAMAGE!</span>
+                )}
+              </p>
+            </div>
+          )
+        })()}
       <ul id="playersSection">
         {playerIds.map((playerId, index) => {
           const player = Rune.getPlayerInfo(playerId)
@@ -533,7 +606,8 @@ function App() {
               >
                 {game.unitTypes[playerId][0].name} - Armor:{" "}
                 {playerState[playerId].unit1.currentArmor} | HP:{" "}
-                {playerState[playerId].unit1.currentHitPoints}
+                {playerState[playerId].unit1.currentHitPoints} | Heat:{" "}
+                {playerState[playerId].unit1.heatLevel}
                 {playerState[playerId].unit1.isDestroyed && " (DESTROYED)"}
               </div>
               <div
@@ -545,7 +619,8 @@ function App() {
               >
                 {game.unitTypes[playerId][1].name} - Armor:{" "}
                 {playerState[playerId].unit2.currentArmor} | HP:{" "}
-                {playerState[playerId].unit2.currentHitPoints}
+                {playerState[playerId].unit2.currentHitPoints} | Heat:{" "}
+                {playerState[playerId].unit2.heatLevel}
                 {playerState[playerId].unit2.isDestroyed && " (DESTROYED)"}
               </div>
               <div>

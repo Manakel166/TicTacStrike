@@ -67,6 +67,9 @@ export interface CombatMessage {
   coverModifier: number
   pilotModifier: number
   rearBonus: number
+  heatPenalty: number
+  overheatUsed: number
+  baseRange: "short" | "medium" | "long"
 }
 
 export interface GameState {
@@ -85,7 +88,12 @@ export interface GameState {
   playerIds: PlayerId[]
   movesLeftThisTurn: number
   lastCombatMessage: CombatMessage | null
-  unitsThatHaveMovedThisPhase?: ("p1_unit1" | "p1_unit2" | "p2_unit1" | "p2_unit2")[] // tracks which units have moved in current movement phase
+  unitsThatHaveMovedThisPhase?: (
+    | "p1_unit1"
+    | "p1_unit2"
+    | "p2_unit1"
+    | "p2_unit2"
+  )[] // tracks which units have moved in current movement phase
   tacticPhaseRolls?: { [playerId: string]: number } // 2D6 rolls during tactic phase
   tacticWinner?: PlayerId // who won the tactic phase
   tacticResultMessage?: string // message showing tactic winner and who starts
@@ -115,7 +123,10 @@ type GameActions = {
   rollTactics: (roll: number) => void
   movePlayer: (cellIndex: number) => void
   endTurn: () => void
-  shootTarget: (targetUnitKey: string) => void
+  shootTarget: (params: {
+    targetUnitKey?: string
+    overheat?: number
+  }) => void
   checkVictory: () => void
 }
 
@@ -194,12 +205,6 @@ function getRangeModifier(distance: number): number {
     return 4
   }
   return 0
-}
-
-function roll2d6(): number {
-  const die1 = Math.floor(Math.random() * 6) + 1
-  const die2 = Math.floor(Math.random() * 6) + 1
-  return die1 + die2
 }
 
 function generateTreeCells(
@@ -346,7 +351,8 @@ function shootAtTarget(
   currentToken: TokenState,
   attackerAttrs: UnitAttributes,
   isUnit1: boolean,
-  game: GameState
+  game: GameState,
+  overheatUsed: number = 0
 ): void {
   const opponentToken = selectedTarget.token
   const opponentAttrs = selectedTarget.unitType.attributes
@@ -358,6 +364,19 @@ function shootAtTarget(
     attackerAttrs.weaponMedium,
     attackerAttrs.weaponLong
   )
+
+  // Determine range type first
+  let baseRange: "short" | "medium" | "long" = "short"
+  if (distance >= 6 && distance <= 8) {
+    baseRange = "long"
+  } else if (distance >= 3 && distance <= 5) {
+    baseRange = "medium"
+  }
+
+  // Apply overheat bonus for short and medium range
+  if ((baseRange === "short" || baseRange === "medium") && overheatUsed > 0) {
+    damage += overheatUsed
+  }
 
   // Check if shooter is in target's rear arc for damage bonus
   const gridCols = 10
@@ -418,7 +437,9 @@ function shootAtTarget(
       : 0
 
     // Pilot skill modifier to shooting difficulty (higher = harder to hit)
-    const pilotModifiers: { [key in "Recruit" | "Regular" | "Veteran" | "Elite" | "Hero"]: number } = {
+    const pilotModifiers: {
+      [key in "Recruit" | "Regular" | "Veteran" | "Elite" | "Hero"]: number
+    } = {
       Recruit: 5,
       Regular: 4,
       Veteran: 3,
@@ -427,7 +448,12 @@ function shootAtTarget(
     }
     const pilotModifier = pilotModifiers[attackerAttrs.pilot]
 
-    const shotDifficulty = opponentAttrs.evasion + rangeModifier + coverModifier + pilotModifier
+    let shotDifficulty =
+      opponentAttrs.evasion + rangeModifier + coverModifier + pilotModifier
+
+    // Apply heat penalty to shooting (each heat point increases difficulty by 1)
+    const heatPenalty = currentToken.heatLevel
+    shotDifficulty += heatPenalty
 
     // Roll damage dice and count hits, including critical hits
     let totalDamageDealt = 0
@@ -498,7 +524,13 @@ function shootAtTarget(
       coverModifier,
       pilotModifier,
       rearBonus,
+      heatPenalty,
+      overheatUsed,
+      baseRange,
     }
+
+    // Increase unit heat level by overheat used (penalty applies to next shot)
+    currentToken.heatLevel += overheatUsed
   }
 }
 
@@ -721,7 +753,13 @@ Rune.initLogic({
 
         // Accept short codes as well
         const short =
-          name === "LCST" ? "Locust" : name === "WSP" ? "Wasp" : name === "PMP" ? "Pouncer" : name
+          name === "LCST"
+            ? "Locust"
+            : name === "WSP"
+              ? "Wasp"
+              : name === "PMP"
+                ? "Pouncer"
+                : name
 
         const found = known.find(
           (u) => u.name.startsWith(short) || u.name === name
@@ -779,7 +817,8 @@ Rune.initLogic({
         const loser = game.tacticWinner === player1 ? player2 : player1
 
         // Set result message
-        const winnerName = game.tacticWinner === player1 ? "Player 1" : "Player 2"
+        const winnerName =
+          game.tacticWinner === player1 ? "Player 1" : "Player 2"
         const loserName = loser === player1 ? "Player 1" : "Player 2"
         game.tacticResultMessage = `${winnerName} won tactics with a roll of ${game.tacticWinner === player1 ? roll1 : roll2}. ${loserName} will move first and shoot first.`
 
@@ -995,7 +1034,7 @@ Rune.initLogic({
         // Transition to shooting phase
         game.currentPhase = "shooting"
         game.unitsThatHaveMovedThisPhase = undefined
-        
+
         // First player to shoot is the tactic loser (stored as first player index in tacticWinner)
         const firstShooterPlayerId =
           allPlayerIds[game.tacticWinner === allPlayerIds[1] ? 0 : 1]
@@ -1076,7 +1115,10 @@ Rune.initLogic({
         }
       }
     },
-    shootTarget: (targetUnitKey, { game, playerId, allPlayerIds }) => {
+    shootTarget: (params, { game, playerId, allPlayerIds }) => {
+      const targetUnitKey = params.targetUnitKey || ""
+      const overheatUsed = params.overheat || 0
+
       // Can only shoot during shooting phase
       if (game.currentPhase !== "shooting") {
         throw Rune.invalidAction()
@@ -1101,6 +1143,15 @@ Rune.initLogic({
       const currentToken = isUnit1 ? shooterState.unit1 : shooterState.unit2
       const unitType = game.unitTypes[shooterPlayerId][isUnit1 ? 0 : 1]
       const attributes = unitType.attributes
+
+      // Validate overheat parameter
+      if (
+        overheatUsed < 0 ||
+        overheatUsed > attributes.overheat ||
+        !Number.isInteger(overheatUsed)
+      ) {
+        throw Rune.invalidAction()
+      }
 
       // Find opponent
       const opponent = allPlayerIds.find((p) => p !== shooterPlayerId)!
@@ -1143,7 +1194,8 @@ Rune.initLogic({
           currentToken,
           attributes,
           isUnit1,
-          game
+          game,
+          overheatUsed
         )
       }
 
