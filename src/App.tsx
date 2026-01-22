@@ -42,7 +42,11 @@ function App() {
         setGame(game)
         setYourPlayerId(yourPlayerId)
 
-        if (action && action.name === "movePlayer") selectSound.play()
+        if (action && action.name === "movePlayer") {
+          selectSound.play().catch(() => {
+            // Silently ignore audio playback errors
+          })
+        }
       },
     })
   }, [])
@@ -466,6 +470,87 @@ function App() {
                   </>
                 )}
             </>
+          )}
+        </div>
+      )}
+      {currentPhase === "shootingPhaseConfirm" && (
+        <div id="shootingPhaseConfirmPhase" style={{ fontSize: "min(10px, 2vw)", padding: "0.5vw", maxWidth: "80vw" }}>
+          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <strong>Shooting Phase Complete</strong>
+          </p>
+          {game.lastCombatMessage && (
+            (() => {
+              const msg = game.lastCombatMessage
+              return (
+                <div id="lastCombatMessage" style={{ marginBottom: "0.5vw" }}>
+                  <p style={{ margin: "0.3vw 0", lineHeight: "1.3" }}>
+                    <strong>{msg.attacker}</strong> attacked{" "}
+                    <strong>{msg.target}</strong>
+                  </p>
+                  <p style={{ margin: "0.3vw 0", lineHeight: "1.3" }}>
+                    Damage: <strong>{msg.totalDamage}</strong> (
+                    {msg.armorDamage} armor, {msg.hpDamage} HP)
+                    {msg.criticalHits.length > 0 && (
+                      <span style={{ color: "gold" }}>
+                        {" "}
+                        - {msg.criticalHits.length} critical hit(s)!
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )
+            })()
+          )}
+          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <strong>Players ready to proceed:</strong>
+          </p>
+          <div>
+            {playerIds.map((p) => (
+              <div key={p}>
+                <strong>{Rune.getPlayerInfo(p).displayName}</strong>:{" "}
+                {game.shootingPhaseConfirmed?.[p] ? "✓ Ready" : "waiting..."}
+              </div>
+            ))}
+          </div>
+          {yourPlayerId && !game.shootingPhaseConfirmed?.[yourPlayerId] && (
+            <button onClick={() => Rune.actions.continueShooting()}>
+              Continue
+            </button>
+          )}
+        </div>
+      )}
+      {currentPhase === "heatManagement" && (
+        <div id="heatManagementPhase" style={{ fontSize: "min(10px, 2vw)", padding: "0.5vw", maxWidth: "80vw" }}>
+          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <strong>Heat Management Phase</strong>
+          </p>
+          {game.heatManagementMessages && game.heatManagementMessages.length > 0 && (
+            <div style={{ marginBottom: "0.5vw" }}>
+              <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+                <strong>Heat Status:</strong>
+              </p>
+              <ul style={{ fontSize: "inherit", padding: "0 0 0 1.5em", listStyle: "disc", display: "block", width: "auto" }}>
+                {game.heatManagementMessages.map((msg, idx) => (
+                  <li key={idx} style={{ opacity: "1", fontWeight: "normal" }}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <strong>Players ready to proceed:</strong>
+          </p>
+          <div>
+            {playerIds.map((p) => (
+              <div key={p}>
+                <strong>{Rune.getPlayerInfo(p).displayName}</strong>:{" "}
+                {game.heatManagementConfirmed?.[p] ? "✓ Ready" : "waiting..."}
+              </div>
+            ))}
+          </div>
+          {yourPlayerId && !game.heatManagementConfirmed?.[yourPlayerId] && (
+            <button onClick={() => Rune.actions.continueHeatManagement()}>
+              Continue
+            </button>
           )}
         </div>
       )}

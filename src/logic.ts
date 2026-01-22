@@ -89,6 +89,8 @@ export interface GameState {
     | "tactics"
     | "movement"
     | "shooting"
+    | "shootingPhaseConfirm"
+    | "heatManagement"
     | "victoryCheck"
   currentTurn: "p1_unit1" | "p1_unit2" | "p2_unit1" | "p2_unit2"
   turnNumber: number // 1-8
@@ -122,6 +124,9 @@ export interface GameState {
   deploymentRoster?: { [playerId: string]: string[] } // array of unit type names selected by each player
   deploymentConfirmed?: { [playerId: string]: boolean }
   heatManagementMessages?: string[] // messages from heat management process
+  shootingPhaseComplete?: boolean // flag when all shooting done
+  shootingPhaseConfirmed?: { [playerId: string]: boolean } // track confirmations for shooting phase
+  heatManagementConfirmed?: { [playerId: string]: boolean } // track confirmations for heat management phase
 }
 
 type GameActions = {
@@ -136,6 +141,8 @@ type GameActions = {
     overheat?: number
   }) => void
   cooldown: () => void
+  continueShooting: () => void
+  continueHeatManagement: () => void
   checkVictory: () => void
 }
 
@@ -1396,13 +1403,10 @@ Rune.initLogic({
           turnLimitReached,
         }
 
-        // Transition to victory check phase
-        game.currentPhase = "victoryCheck"
+        // Transition to shooting phase confirmation
+        game.currentPhase = "shootingPhaseConfirm"
         game.currentShootingUnit = undefined
-        game.lastCombatMessage = null
-
-        // Heat management step - process overheat and cooling down
-        processHeatManagement(game, allPlayerIds)
+        game.shootingPhaseComplete = true
       }
     },
     cooldown: (_, { game, playerId, allPlayerIds }) => {
@@ -1516,13 +1520,103 @@ Rune.initLogic({
           turnLimitReached,
         }
 
-        // Transition to victory check phase
-        game.currentPhase = "victoryCheck"
+        // Transition to shooting phase confirmation
+        game.currentPhase = "shootingPhaseConfirm"
         game.currentShootingUnit = undefined
-        game.lastCombatMessage = null
+        game.shootingPhaseComplete = true
+      }
+    },
+    continueShooting: (_, { game, playerId, allPlayerIds }) => {
+      // Can only continue shooting during shooting phase confirm
+      if (game.currentPhase !== "shootingPhaseConfirm") {
+        throw Rune.invalidAction()
+      }
 
-        // Heat management step - process overheat and cooling down
-        processHeatManagement(game, allPlayerIds)
+      // Track this player's confirmation
+      if (!game.shootingPhaseConfirmed) {
+        game.shootingPhaseConfirmed = {}
+      }
+      game.shootingPhaseConfirmed[playerId] = true
+
+      // Check if both players have confirmed
+      if (
+        Object.keys(game.shootingPhaseConfirmed).length < 2 ||
+        !allPlayerIds.every((p) => game.shootingPhaseConfirmed![p])
+      ) {
+        // Not all players confirmed yet, wait for them
+        return
+      }
+
+      // Both players confirmed - process heat and move to heat management phase
+      game.currentPhase = "heatManagement"
+      game.shootingPhaseConfirmed = {}
+
+      // Heat management step - process overheat and cooling down
+      processHeatManagement(game, allPlayerIds)
+    },
+    continueHeatManagement: (_, { game, playerId, allPlayerIds }) => {
+      // Can only continue heat management during heat management phase
+      if (game.currentPhase !== "heatManagement") {
+        throw Rune.invalidAction()
+      }
+
+      // Track this player's confirmation
+      if (!game.heatManagementConfirmed) {
+        game.heatManagementConfirmed = {}
+      }
+      game.heatManagementConfirmed[playerId] = true
+
+      // Check if both players have confirmed
+      if (
+        Object.keys(game.heatManagementConfirmed).length < 2 ||
+        !allPlayerIds.every((p) => game.heatManagementConfirmed![p])
+      ) {
+        // Not all players confirmed yet, wait for them
+        return
+      }
+
+      // Both players confirmed - move to victory check phase
+      game.currentPhase = "victoryCheck"
+      game.heatManagementConfirmed = {}
+      game.heatManagementMessages = []
+
+      // Mark units as destroyed based on their HP
+      for (const playerId of allPlayerIds) {
+        const playerUnits = game.playerState[playerId]
+        if (playerUnits.unit1.currentHitPoints <= 0) {
+          playerUnits.unit1.isDestroyed = true
+        }
+        if (playerUnits.unit2.currentHitPoints <= 0) {
+          playerUnits.unit2.isDestroyed = true
+        }
+      }
+
+      // Move to next turn
+      game.turnNumber += 1
+
+      // Calculate victory conditions
+      const player1CornerCells = [138, 139, 148, 149] // Bottom-right corner
+      const player2CornerCells = [0, 1, 10, 11] // Top-left corner
+
+      const p1State = game.playerState[allPlayerIds[0]]
+      const p2State = game.playerState[allPlayerIds[1]]
+
+      const p1InCorner =
+        player1CornerCells.includes(p1State.unit1.position) ||
+        player1CornerCells.includes(p1State.unit2.position)
+      const p2InCorner =
+        player2CornerCells.includes(p2State.unit1.position) ||
+        player2CornerCells.includes(p2State.unit2.position)
+      const p1AllDead = p1State.unit1.isDestroyed && p1State.unit2.isDestroyed
+      const p2AllDead = p2State.unit1.isDestroyed && p2State.unit2.isDestroyed
+      const turnLimitReached = game.turnNumber > 8
+
+      game.victoryConditionsMet = {
+        p1InCorner,
+        p2InCorner,
+        p1AllDead,
+        p2AllDead,
+        turnLimitReached,
       }
     },
     checkVictory: (_, { game, playerId, allPlayerIds }) => {
