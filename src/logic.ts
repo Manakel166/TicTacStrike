@@ -14,7 +14,13 @@ export interface UnitAttributes {
   pilot: "Recruit" | "Regular" | "Veteran" | "Elite" | "Hero"
   tacticalValue: number
   special: string[]
-  role: "scout" | "sniper" | "skirmisher" | "brawler" | "juggernaut"
+  role:
+    | "scout"
+    | "sniper"
+    | "skirmisher"
+    | "brawler"
+    | "juggernaut"
+    | "missile boat"
   overheat: number
 }
 
@@ -36,6 +42,7 @@ export interface TokenState {
   orientation: Orientation
   recentHit?: "armor" | "hp"
   heatLevel: number
+  coolingDown?: boolean
 }
 
 export interface PlayerState {
@@ -127,6 +134,7 @@ type GameActions = {
     targetUnitKey?: string
     overheat?: number
   }) => void
+  cooldown: () => void
   checkVictory: () => void
 }
 
@@ -1335,6 +1343,157 @@ Rune.initLogic({
         game.currentPhase = "victoryCheck"
         game.currentShootingUnit = undefined
         game.lastCombatMessage = null
+
+        // Heat management step - process overheat and cooling down
+        for (const playerId of allPlayerIds) {
+          const playerUnits = game.playerState[playerId]
+          
+          // Unit 1
+          if (playerUnits.unit1.coolingDown) {
+            playerUnits.unit1.heatLevel = 0
+            playerUnits.unit1.coolingDown = false
+          }
+          
+          // Unit 2
+          if (playerUnits.unit2.coolingDown) {
+            playerUnits.unit2.heatLevel = 0
+            playerUnits.unit2.coolingDown = false
+          }
+        }
+      }
+    },
+    cooldown: (_, { game, playerId, allPlayerIds }) => {
+      // Can only cooldown during shooting phase
+      if (game.currentPhase !== "shooting") {
+        throw Rune.invalidAction()
+      }
+
+      if (!game.currentShootingUnit) {
+        throw Rune.invalidAction()
+      }
+
+      // Get the shooting unit
+      const isUnit1 = game.currentShootingUnit.endsWith("_unit1")
+      const shooterPlayerId = game.currentShootingUnit.startsWith("p1")
+        ? allPlayerIds[0]
+        : allPlayerIds[1]
+
+      // Verify it's the right player's turn
+      if (playerId !== shooterPlayerId) {
+        throw Rune.invalidAction()
+      }
+
+      const shooterState = game.playerState[shooterPlayerId]
+      const currentToken = isUnit1 ? shooterState.unit1 : shooterState.unit2
+
+      // Mark unit as cooling down
+      currentToken.coolingDown = true
+
+      // Clear combat message
+      game.lastCombatMessage = null
+
+      // Clear available targets for the current shooter
+      game.availableTargets = []
+
+      // Move to next shooter
+      if (!game.shootOrder) {
+        throw Rune.invalidAction()
+      }
+
+      const currentIndex = game.shootOrder.indexOf(
+        game.currentShootingUnit as
+          | "p1_unit1"
+          | "p2_unit1"
+          | "p1_unit2"
+          | "p2_unit2"
+      )
+      const nextIndex = currentIndex + 1
+
+      if (nextIndex < game.shootOrder.length) {
+        // More units to shoot
+        game.currentShootingUnit = game.shootOrder[nextIndex]
+
+        // Calculate available targets for the new shooting unit
+        const newIsUnit1 = game.currentShootingUnit.endsWith("_unit1")
+        const newShooterPlayerId = game.currentShootingUnit.startsWith("p1")
+          ? allPlayerIds[0]
+          : allPlayerIds[1]
+        const newShooterState = game.playerState[newShooterPlayerId]
+        const newOpponentPlayerId = allPlayerIds.find(
+          (p) => p !== newShooterPlayerId
+        )!
+        const newOpponentState = game.playerState[newOpponentPlayerId]
+
+        game.availableTargets = calculateAvailableTargets(
+          newShooterPlayerId,
+          allPlayerIds,
+          game,
+          newShooterState,
+          newOpponentState,
+          newIsUnit1
+        )
+      } else {
+        // All shooting is complete
+        // Mark units as destroyed based on their HP
+        for (const playerId of allPlayerIds) {
+          const playerUnits = game.playerState[playerId]
+          if (playerUnits.unit1.currentHitPoints <= 0) {
+            playerUnits.unit1.isDestroyed = true
+          }
+          if (playerUnits.unit2.currentHitPoints <= 0) {
+            playerUnits.unit2.isDestroyed = true
+          }
+        }
+
+        // Move to next turn
+        game.turnNumber += 1
+
+        // Calculate victory conditions
+        const player1CornerCells = [138, 139, 148, 149] // Bottom-right corner
+        const player2CornerCells = [0, 1, 10, 11] // Top-left corner
+
+        const p1State = game.playerState[allPlayerIds[0]]
+        const p2State = game.playerState[allPlayerIds[1]]
+
+        const p1InCorner =
+          player1CornerCells.includes(p1State.unit1.position) ||
+          player1CornerCells.includes(p1State.unit2.position)
+        const p2InCorner =
+          player2CornerCells.includes(p2State.unit1.position) ||
+          player2CornerCells.includes(p2State.unit2.position)
+        const p1AllDead = p1State.unit1.isDestroyed && p1State.unit2.isDestroyed
+        const p2AllDead = p2State.unit1.isDestroyed && p2State.unit2.isDestroyed
+        const turnLimitReached = game.turnNumber > 8
+
+        game.victoryConditionsMet = {
+          p1InCorner,
+          p2InCorner,
+          p1AllDead,
+          p2AllDead,
+          turnLimitReached,
+        }
+
+        // Transition to victory check phase
+        game.currentPhase = "victoryCheck"
+        game.currentShootingUnit = undefined
+        game.lastCombatMessage = null
+
+        // Heat management step - process overheat and cooling down
+        for (const playerId of allPlayerIds) {
+          const playerUnits = game.playerState[playerId]
+          
+          // Unit 1
+          if (playerUnits.unit1.coolingDown) {
+            playerUnits.unit1.heatLevel = 0
+            playerUnits.unit1.coolingDown = false
+          }
+          
+          // Unit 2
+          if (playerUnits.unit2.coolingDown) {
+            playerUnits.unit2.heatLevel = 0
+            playerUnits.unit2.coolingDown = false
+          }
+        }
       }
     },
     checkVictory: (_, { game, playerId, allPlayerIds }) => {

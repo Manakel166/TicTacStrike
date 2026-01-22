@@ -404,33 +404,63 @@ function App() {
                       )
                     ) : (
                       <>
-                        {game.availableTargets &&
-                        game.availableTargets.length > 0 ? (
-                          <>
-                            <p>Targets available!</p>
-                            <button
-                              onClick={() => {
-                                setSelectingTarget(true)
-                                setSelectedOverheat(0)
-                              }}
-                            >
-                              Shoot!
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <p>No enemy unit in shooting range!</p>
-                            <button
-                              onClick={() =>
-                                Rune.actions.shootTarget({
-                                  targetUnitKey: "",
-                                })
-                              }
-                            >
-                              Skip Shooting
-                            </button>
-                          </>
-                        )}
+                        {(() => {
+                          // Get current shooter's heat level
+                          const currentShooter = game.currentShootingUnit
+                          const isShooterUnit1 = currentShooter?.endsWith("_unit1")
+                          const shooterPlayerId = currentShooter?.startsWith("p1")
+                            ? playerIds[0]
+                            : playerIds[1]
+                          const shooterState = game.playerState[shooterPlayerId]
+                          const shooterToken = isShooterUnit1
+                            ? shooterState.unit1
+                            : shooterState.unit2
+                          const currentHeat = shooterToken.heatLevel
+
+                          return (
+                            <>
+                              {game.availableTargets &&
+                              game.availableTargets.length > 0 ? (
+                                <>
+                                  <p>Targets available!</p>
+                                  <button
+                                    onClick={() => {
+                                      setSelectingTarget(true)
+                                      setSelectedOverheat(0)
+                                    }}
+                                  >
+                                    Shoot!
+                                  </button>
+                                  <button
+                                    onClick={() => Rune.actions.cooldown()}
+                                    style={{ marginLeft: "10px" }}
+                                  >
+                                    {`Cool Down [${currentHeat}]`}
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <p>No enemy unit in shooting range!</p>
+                                  <button
+                                    onClick={() =>
+                                      Rune.actions.shootTarget({
+                                        targetUnitKey: "",
+                                      })
+                                    }
+                                  >
+                                    Skip Shooting
+                                  </button>
+                                  <button
+                                    onClick={() => Rune.actions.cooldown()}
+                                    style={{ marginLeft: "10px" }}
+                                  >
+                                    {`Cool Down [${currentHeat}]`}
+                                  </button>
+                                </>
+                              )}
+                            </>
+                          )
+                        })()}
                       </>
                     )}
                   </>
