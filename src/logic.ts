@@ -121,6 +121,7 @@ export interface GameState {
   victoryCheckConfirmed?: { [playerId: string]: boolean }
   deploymentRoster?: { [playerId: string]: string[] } // array of unit type names selected by each player
   deploymentConfirmed?: { [playerId: string]: boolean }
+  heatManagementMessages?: string[] // messages from heat management process
 }
 
 type GameActions = {
@@ -347,6 +348,62 @@ function calculateAvailableTargets(
     distance: getDistance(currentToken.position, t.token.position),
     unitName: t.unitType.attributes.name,
   }))
+}
+
+function processHeatManagement(
+  game: GameState,
+  allPlayerIds: PlayerId[]
+): void {
+  const messages: string[] = []
+  
+  for (const playerId of allPlayerIds) {
+    const playerUnits = game.playerState[playerId]
+    const unitTypes = game.unitTypes[playerId]
+    
+    // Process Unit 1
+    const unit1 = playerUnits.unit1
+    const unitType1Name = unitTypes[0].attributes.name
+    if (unit1.coolingDown) {
+      messages.push(`${unitType1Name} cooled down: Heat reset to 0`)
+      unit1.heatLevel = 0
+      unit1.coolingDown = false
+    } else if (unit1.heatLevel > 0) {
+      // Unit had overheat
+      if (unit1.heatLevel > 4) {
+        const excessHeat = unit1.heatLevel - 4
+        messages.push(
+          `${unitType1Name} overheated: Final heat level ${unit1.heatLevel}, Critical Heat Damage! Takes ${excessHeat} HP damage, heat capped to 4`
+        )
+        unit1.currentHitPoints -= excessHeat
+        unit1.heatLevel = 4
+      } else {
+        messages.push(`${unitType1Name} finished turn: Heat level ${unit1.heatLevel}`)
+      }
+    }
+    
+    // Process Unit 2
+    const unit2 = playerUnits.unit2
+    const unitType2Name = unitTypes[1].attributes.name
+    if (unit2.coolingDown) {
+      messages.push(`${unitType2Name} cooled down: Heat reset to 0`)
+      unit2.heatLevel = 0
+      unit2.coolingDown = false
+    } else if (unit2.heatLevel > 0) {
+      // Unit had overheat
+      if (unit2.heatLevel > 4) {
+        const excessHeat = unit2.heatLevel - 4
+        messages.push(
+          `${unitType2Name} overheated: Final heat level ${unit2.heatLevel}, Critical Heat Damage! Takes ${excessHeat} HP damage, heat capped to 4`
+        )
+        unit2.currentHitPoints -= excessHeat
+        unit2.heatLevel = 4
+      } else {
+        messages.push(`${unitType2Name} finished turn: Heat level ${unit2.heatLevel}`)
+      }
+    }
+  }
+  
+  game.heatManagementMessages = messages
 }
 
 function shootAtTarget(
@@ -1345,21 +1402,7 @@ Rune.initLogic({
         game.lastCombatMessage = null
 
         // Heat management step - process overheat and cooling down
-        for (const playerId of allPlayerIds) {
-          const playerUnits = game.playerState[playerId]
-          
-          // Unit 1
-          if (playerUnits.unit1.coolingDown) {
-            playerUnits.unit1.heatLevel = 0
-            playerUnits.unit1.coolingDown = false
-          }
-          
-          // Unit 2
-          if (playerUnits.unit2.coolingDown) {
-            playerUnits.unit2.heatLevel = 0
-            playerUnits.unit2.coolingDown = false
-          }
-        }
+        processHeatManagement(game, allPlayerIds)
       }
     },
     cooldown: (_, { game, playerId, allPlayerIds }) => {
@@ -1479,21 +1522,7 @@ Rune.initLogic({
         game.lastCombatMessage = null
 
         // Heat management step - process overheat and cooling down
-        for (const playerId of allPlayerIds) {
-          const playerUnits = game.playerState[playerId]
-          
-          // Unit 1
-          if (playerUnits.unit1.coolingDown) {
-            playerUnits.unit1.heatLevel = 0
-            playerUnits.unit1.coolingDown = false
-          }
-          
-          // Unit 2
-          if (playerUnits.unit2.coolingDown) {
-            playerUnits.unit2.heatLevel = 0
-            playerUnits.unit2.coolingDown = false
-          }
-        }
+        processHeatManagement(game, allPlayerIds)
       }
     },
     checkVictory: (_, { game, playerId, allPlayerIds }) => {
