@@ -628,6 +628,27 @@ Rune.initLogic({
       },
     }
 
+    const BHK: UnitType = {
+      name: "Black Hawk (Nova) Prime",
+      attributes: {
+        name: "Black Hawk (Nova) Prime",
+        size: 2,
+        evasion: 2,
+        speed: 2,
+        armor: 5,
+        hitPoints: 3,
+        canMoveDiagonally: true,
+        weaponShort: 5,
+        weaponMedium: 5,
+        weaponLong: 0,
+        pilot: "Regular",
+        tacticalValue: 41,
+        special: ["ENE", "OMNI"],
+        role: "skirmisher",
+        overheat: 4,
+      },
+    }
+
     // Fixed configuration: P1 has 2 LCSTs, P2 has 1 LCST + 1 WSP
     const unitTypes: { [playerId: string]: [UnitType, UnitType] } = {
       [allPlayerIds[0]]: [LCST, LCST],
@@ -674,7 +695,7 @@ Rune.initLogic({
         },
       },
       unitTypes,
-      availableUnits: [LCST, WSP, PMP, ARC],
+      availableUnits: [LCST, WSP, PMP, ARC, BHK],
       treeCells: generateTreeCells(10, [0, 1, 10, 11, 138, 139, 148, 149], 15),
       currentPhase: "deployment",
       currentTurn: "p1_unit1",
@@ -787,7 +808,9 @@ Rune.initLogic({
                 ? "Pouncer"
                 : name === "ARC"
                   ? "Archer"
-                  : name
+                  : name === "BHK"
+                    ? "Black Hawk"
+                    : name
 
         const found = known.find(
           (u) => u.name.startsWith(short) || u.name === name

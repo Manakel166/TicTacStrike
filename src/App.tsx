@@ -20,6 +20,8 @@ import pouncerBlue from "./assets/Pouncer Prime_BLUE.png"
 import pouncerGreen from "./assets/Pouncer Prime_GREEN.png"
 import archerBlue from "./assets/ARC-5R_BLUE.png"
 import archerGreen from "./assets/ARC-5R_GREEN.png"
+import blackhawkBlue from "./assets/Black Hawk (Nova) Prime_BLUE.png"
+import blackhawkGreen from "./assets/Black Hawk (Nova) Prime_GREEN.png"
 import xSvg from "./assets/x.svg"
 import oSvg from "./assets/o.svg"
 import noShootIcon from "./assets/NO_SHOOT.png"
@@ -137,7 +139,8 @@ function App() {
               if (unitName === "Locust LCT-3M") return 20
               if (unitName === "Wasp WSP-3W") return 10
               if (unitName === "Pouncer Prime") return 31
-              if (unitName === "Archer ARC-5R") return 45
+              if (unitName === "Archer ARC-5R") return 37
+              if (unitName === "Black Hawk (Nova) Prime") return 41
               return 0
             }
             const totalValue = rosterUnits.reduce(
@@ -181,7 +184,17 @@ function App() {
                         }
                         disabled={rosterUnits.length >= 2}
                       >
-                        Add Archer ARC-5R (45 pts)
+                        Add Archer ARC-5R (37 pts)
+                      </button>
+                      <button
+                        onClick={() =>
+                          Rune.actions.addUnitToRoster(
+                            "Black Hawk (Nova) Prime"
+                          )
+                        }
+                        disabled={rosterUnits.length >= 2}
+                      >
+                        Add Black Hawk (Nova) Prime (41 pts)
                       </button>
                     </div>
                     <div style={{ marginBottom: "0.5vw" }}>
@@ -666,6 +679,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
     "Wasp WSP-3W": [waspBlue, waspGreen],
     "Pouncer Prime": [pouncerBlue, pouncerGreen],
     "Archer ARC-5R": [archerBlue, archerGreen],
+    "Black Hawk (Nova) Prime": [blackhawkBlue, blackhawkGreen],
   }
 
   const isPlayer1Turn = currentTurn.startsWith("p1")
