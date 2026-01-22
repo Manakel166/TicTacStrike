@@ -283,6 +283,28 @@ function App() {
       )}
       {currentPhase === "movement" && (
         <div id="movementPhase" key={currentTurn}>
+          {game.tacticWinner && game.tacticPhaseRolls && (
+            <div style={{ marginBottom: "1rem" }}>
+              <p style={{ fontWeight: "bold", marginBottom: "0.5rem" }}>
+                Tactics Phase Results:
+              </p>
+              <p>
+                {playerIds.map((playerId, index) => (
+                  <span key={playerId}>
+                    <strong>{Rune.getPlayerInfo(playerId).displayName}</strong>:{" "}
+                    {game.tacticPhaseRolls![playerId]}
+                    {index === 0 ? " vs " : ""}
+                  </span>
+                ))}
+              </p>
+              <p style={{ color: "gold" }}>
+                {Rune.getPlayerInfo(
+                  game.tacticWinner === playerIds[0] ? playerIds[1] : playerIds[0]
+                ).displayName}{" "}
+                lost the tactics phase and will move and shoot first this turn.
+              </p>
+            </div>
+          )}
           <p>Movement Phase</p>
           <p>
             Current Unit: <strong>{formatUnitDisplay(currentTurn)}</strong>
