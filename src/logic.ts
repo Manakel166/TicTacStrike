@@ -373,6 +373,11 @@ function shootAtTarget(
     baseRange = "medium"
   }
 
+  // Validate overheat - only allowed at short and medium range
+  if (overheatUsed > 0 && baseRange === "long") {
+    throw Rune.invalidAction()
+  }
+
   // Apply overheat bonus for short and medium range
   if ((baseRange === "short" || baseRange === "medium") && overheatUsed > 0) {
     damage += overheatUsed
@@ -552,7 +557,7 @@ Rune.initLogic({
         weaponShort: 2,
         weaponMedium: 1,
         weaponLong: 0,
-        pilot: "Recruit",
+        pilot: "Regular",
         tacticalValue: 20,
         special: ["AMS", "CASE"],
         role: "scout",
@@ -573,7 +578,7 @@ Rune.initLogic({
         weaponShort: 2,
         weaponMedium: 0,
         weaponLong: 0,
-        pilot: "Recruit",
+        pilot: "Regular",
         tacticalValue: 10,
         special: ["ENE"],
         role: "scout",
@@ -594,10 +599,31 @@ Rune.initLogic({
         weaponShort: 3,
         weaponMedium: 3,
         weaponLong: 3,
-        pilot: "Recruit",
+        pilot: "Regular",
         tacticalValue: 31,
         special: ["ENE", "OMNI", "OVL"],
         role: "sniper",
+        overheat: 1,
+      },
+    }
+
+    const ARC: UnitType = {
+      name: "Archer ARC-5R",
+      attributes: {
+        name: "Archer ARC-5R",
+        size: 3,
+        evasion: 1,
+        speed: 2,
+        armor: 6,
+        hitPoints: 6,
+        canMoveDiagonally: false,
+        weaponShort: 3,
+        weaponMedium: 3,
+        weaponLong: 3,
+        pilot: "Regular",
+        tacticalValue: 37,
+        special: ["CASE", "IF1", "OVL"],
+        role: "missile boat",
         overheat: 1,
       },
     }
@@ -648,7 +674,7 @@ Rune.initLogic({
         },
       },
       unitTypes,
-      availableUnits: [LCST, WSP, PMP],
+      availableUnits: [LCST, WSP, PMP, ARC],
       treeCells: generateTreeCells(10, [0, 1, 10, 11, 138, 139, 148, 149], 15),
       currentPhase: "deployment",
       currentTurn: "p1_unit1",
@@ -759,7 +785,9 @@ Rune.initLogic({
               ? "Wasp"
               : name === "PMP"
                 ? "Pouncer"
-                : name
+                : name === "ARC"
+                  ? "Archer"
+                  : name
 
         const found = known.find(
           (u) => u.name.startsWith(short) || u.name === name
