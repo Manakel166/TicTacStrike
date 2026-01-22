@@ -474,20 +474,20 @@ function App() {
         </div>
       )}
       {currentPhase === "shootingPhaseConfirm" && (
-        <div id="shootingPhaseConfirmPhase" style={{ fontSize: "min(10px, 2vw)", padding: "0.5vw", maxWidth: "80vw" }}>
-          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+        <div id="shootingPhaseConfirmPhase">
+          <p style={{ fontWeight: "bold" }}>
             <strong>Shooting Phase Complete</strong>
           </p>
           {game.lastCombatMessage && (
             (() => {
               const msg = game.lastCombatMessage
               return (
-                <div id="lastCombatMessage" style={{ marginBottom: "0.5vw" }}>
-                  <p style={{ margin: "0.3vw 0", lineHeight: "1.3" }}>
+                <div id="lastCombatMessage">
+                  <p>
                     <strong>{msg.attacker}</strong> attacked{" "}
                     <strong>{msg.target}</strong>
                   </p>
-                  <p style={{ margin: "0.3vw 0", lineHeight: "1.3" }}>
+                  <p>
                     Damage: <strong>{msg.totalDamage}</strong> (
                     {msg.armorDamage} armor, {msg.hpDamage} HP)
                     {msg.criticalHits.length > 0 && (
@@ -501,10 +501,10 @@ function App() {
               )
             })()
           )}
-          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+          <p style={{ fontWeight: "bold" }}>
             <strong>Destroyed Units:</strong>
           </p>
-          <div style={{ marginBottom: "0.5vw" }}>
+          <div>
             {(() => {
               const destroyedUnits: string[] = []
               playerIds.forEach((playerId) => {
@@ -520,21 +520,21 @@ function App() {
                 }
               })
               return destroyedUnits.length > 0 ? (
-                <ul style={{ fontSize: "inherit", padding: "0 0 0 1.5em", listStyle: "disc", display: "block", width: "auto", margin: "0.3vw 0" }}>
+                <ul style={{ listStyle: "disc", padding: "0 0 0 1.5em" }}>
                   {destroyedUnits.map((unit, idx) => (
-                    <li key={idx} style={{ opacity: "1", fontWeight: "normal", color: "red" }}>
+                    <li key={idx} style={{ color: "red" }}>
                       {unit}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontStyle: "italic" }}>
+                <p style={{ fontStyle: "italic" }}>
                   No units destroyed
                 </p>
               )
             })()}
           </div>
-          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+          <p style={{ fontWeight: "bold" }}>
             <strong>Players ready to proceed:</strong>
           </p>
           <div>
@@ -553,23 +553,23 @@ function App() {
         </div>
       )}
       {currentPhase === "heatManagement" && (
-        <div id="heatManagementPhase" style={{ fontSize: "min(10px, 2vw)", padding: "0.5vw", maxWidth: "80vw" }}>
-          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+        <div id="heatManagementPhase">
+          <p style={{ fontWeight: "bold" }}>
             <strong>Heat Management Phase</strong>
           </p>
           {game.heatManagementMessages && game.heatManagementMessages.length > 0 && (
-            <div style={{ marginBottom: "0.5vw" }}>
-              <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <div>
+              <p style={{ fontWeight: "bold" }}>
                 <strong>Heat Status:</strong>
               </p>
-              <ul style={{ fontSize: "inherit", padding: "0 0 0 1.5em", listStyle: "disc", display: "block", width: "auto" }}>
+              <ul style={{ listStyle: "disc", padding: "0 0 0 1.5em" }}>
                 {game.heatManagementMessages.map((msg, idx) => (
-                  <li key={idx} style={{ opacity: "1", fontWeight: "normal" }}>{msg}</li>
+                  <li key={idx}>{msg}</li>
                 ))}
               </ul>
             </div>
           )}
-          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+          <p style={{ fontWeight: "bold" }}>
             <strong>Players ready to proceed:</strong>
           </p>
           <div>

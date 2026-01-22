@@ -384,7 +384,7 @@ function processHeatManagement(
         unit1.currentHitPoints -= excessHeat
         unit1.heatLevel = 4
       } else {
-        messages.push(`${unitType1Name} finished turn: Heat level ${unit1.heatLevel}`)
+        messages.push(`${unitType1Name} used Heat this turn: Heat level ${unit1.heatLevel}`)
       }
     }
     
@@ -405,7 +405,7 @@ function processHeatManagement(
         unit2.currentHitPoints -= excessHeat
         unit2.heatLevel = 4
       } else {
-        messages.push(`${unitType2Name} finished turn: Heat level ${unit2.heatLevel}`)
+        messages.push(`${unitType2Name} used Heat this turn: Heat level ${unit2.heatLevel}`)
       }
     }
   }
