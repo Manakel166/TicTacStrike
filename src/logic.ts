@@ -445,13 +445,16 @@ function shootAtTarget(
     baseRange = "medium"
   }
 
-  // Validate overheat - only allowed at short and medium range
-  if (overheatUsed > 0 && baseRange === "long") {
+  // Check if attacker has OVL special
+  const hasOVL = attackerAttrs.special.includes("OVL")
+
+  // Validate overheat - only allowed at short and medium range, or long range if OVL special
+  if (overheatUsed > 0 && baseRange === "long" && !hasOVL) {
     throw Rune.invalidAction()
   }
 
-  // Apply overheat bonus for short and medium range
-  if ((baseRange === "short" || baseRange === "medium") && overheatUsed > 0) {
+  // Apply overheat bonus for short and medium range, or long range if OVL special
+  if ((baseRange === "short" || baseRange === "medium" || (baseRange === "long" && hasOVL)) && overheatUsed > 0) {
     damage += overheatUsed
   }
 

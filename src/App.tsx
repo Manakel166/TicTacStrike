@@ -351,7 +351,7 @@ function App() {
                           <p>Choose target:</p>
                           <div>
                             {game.availableTargets.map((target) => {
-                              // Determine if overheat is allowed (short or medium range)
+                              // Determine if overheat is allowed (short or medium range, or long range with OVL)
                               const isShortOrMedium = target.distance <= 5
                               const currentShooter = game.currentShootingUnit
                               const isShooterUnit1 =
@@ -366,6 +366,9 @@ function App() {
                                 ]
                               const maxOverheat =
                                 shooterUnitType?.attributes.overheat || 0
+                              const hasOVL =
+                                shooterUnitType?.attributes.special.includes("OVL") || false
+                              const canUseOverheat = isShortOrMedium || (target.distance > 5 && hasOVL)
 
                               return (
                                 <div key={target.unitKey}>
@@ -382,7 +385,7 @@ function App() {
                                       {target.distance})
                                     </button>
                                   </div>
-                                  {isShortOrMedium && maxOverheat > 0 && (
+                                  {canUseOverheat && maxOverheat > 0 && (
                                     <div
                                       style={{
                                         marginLeft: "20px",
