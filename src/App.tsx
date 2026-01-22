@@ -502,6 +502,39 @@ function App() {
             })()
           )}
           <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
+            <strong>Destroyed Units:</strong>
+          </p>
+          <div style={{ marginBottom: "0.5vw" }}>
+            {(() => {
+              const destroyedUnits: string[] = []
+              playerIds.forEach((playerId) => {
+                if (playerState[playerId].unit1.isDestroyed) {
+                  destroyedUnits.push(
+                    formatUnitDisplay(`${playerId === playerIds[0] ? "p1" : "p2"}_unit1`)
+                  )
+                }
+                if (playerState[playerId].unit2.isDestroyed) {
+                  destroyedUnits.push(
+                    formatUnitDisplay(`${playerId === playerIds[0] ? "p1" : "p2"}_unit2`)
+                  )
+                }
+              })
+              return destroyedUnits.length > 0 ? (
+                <ul style={{ fontSize: "inherit", padding: "0 0 0 1.5em", listStyle: "disc", display: "block", width: "auto", margin: "0.3vw 0" }}>
+                  {destroyedUnits.map((unit, idx) => (
+                    <li key={idx} style={{ opacity: "1", fontWeight: "normal", color: "red" }}>
+                      {unit}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontStyle: "italic" }}>
+                  No units destroyed
+                </p>
+              )
+            })()}
+          </div>
+          <p style={{ margin: "0.3vw 0", lineHeight: "1.3", fontWeight: "bold" }}>
             <strong>Players ready to proceed:</strong>
           </p>
           <div>
