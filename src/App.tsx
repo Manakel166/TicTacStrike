@@ -25,7 +25,7 @@ import blackhawkGreen from "./assets/Black Hawk (Nova) Prime_GREEN.png"
 import xSvg from "./assets/x.svg"
 import oSvg from "./assets/o.svg"
 import noShootIcon from "./assets/NO_SHOOT.png"
-import { GameState, Orientation } from "./logic.ts"
+import { GameState, Orientation, MAX_TURNS } from "./logic.ts"
 
 const selectSound = new Audio(selectSoundAudio)
 
@@ -113,7 +113,7 @@ function App() {
     <>
       <div id="phaseInfo">
         <span>
-          Turn {turnNumber}/8 -{" "}
+          Turn {turnNumber}/{MAX_TURNS} -{" "}
           {currentPhase === "tactics"
             ? "Tactics Phase"
             : currentPhase === "movement"

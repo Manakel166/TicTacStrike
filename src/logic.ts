@@ -1,5 +1,7 @@
 import type { PlayerId, RuneClient } from "rune-sdk"
 
+export const MAX_TURNS = 12
+
 export interface UnitAttributes {
   name: string
   size: number
@@ -93,7 +95,7 @@ export interface GameState {
     | "heatManagement"
     | "victoryCheck"
   currentTurn: "p1_unit1" | "p1_unit2" | "p2_unit1" | "p2_unit2"
-  turnNumber: number // 1-8
+  turnNumber: number
   playerIds: PlayerId[]
   movesLeftThisTurn: number
   lastCombatMessage: CombatMessage | null
@@ -1612,7 +1614,7 @@ Rune.initLogic({
         player2CornerCells.includes(p2State.unit2.position)
       const p1AllDead = p1State.unit1.isDestroyed && p1State.unit2.isDestroyed
       const p2AllDead = p2State.unit1.isDestroyed && p2State.unit2.isDestroyed
-      const turnLimitReached = game.turnNumber > 8
+      const turnLimitReached = game.turnNumber > MAX_TURNS
 
       game.victoryConditionsMet = {
         p1InCorner,
