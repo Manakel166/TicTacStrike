@@ -86,6 +86,7 @@ export interface GameState {
   unitTypes: { [playerId: string]: [UnitType, UnitType] } // unit1 and unit2 types for each player
   availableUnits?: UnitType[] // available unit types for deployment selection
   treeCells: number[]
+  rockFormations: number[] // cells occupied by rocks (impassable, block line of sight)
   currentPhase:
     | "deployment"
     | "tactics"
@@ -138,10 +139,7 @@ type GameActions = {
   rollTactics: (roll: number) => void
   movePlayer: (cellIndex: number) => void
   endTurn: () => void
-  shootTarget: (params: {
-    targetUnitKey?: string
-    overheat?: number
-  }) => void
+  shootTarget: (params: { targetUnitKey?: string; overheat?: number }) => void
   cooldown: () => void
   continueShooting: () => void
   continueHeatManagement: () => void
@@ -246,6 +244,132 @@ function generateTreeCells(
   return treeCells
 }
 
+function generateRockFormations(
+  gridCols: number,
+  gridRows: number,
+  excludePositions: number[],
+  treeCells: number[]
+): number[] {
+  const rockFormations: number[] = []
+  const usedCells = new Set([...excludePositions, ...treeCells])
+
+  const maxRocks = Math.floor(gridCols * gridRows * 0.08) // ~8% of board
+  const rockCount = Math.floor(maxRocks / 2.5) // Average 2-3 rocks per formation
+
+  for (let i = 0; i < rockCount; i++) {
+    const isHorizontal = Math.random() > 0.5
+    const maxLength = 4
+    const length = Math.floor(Math.random() * (maxLength - 1)) + 2 // 2-4 cells
+    const formationType = length === 4 && Math.random() > 0.5 ? "block" : "line"
+
+    let formation: number[] = []
+    let attempts = 0
+    const maxAttempts = 20
+
+    // Try to find valid placement
+    while (formation.length === 0 && attempts < maxAttempts) {
+      const randomCell = Math.floor(Math.random() * (gridCols * gridRows))
+      const row = Math.floor(randomCell / gridCols)
+      const col = randomCell % gridCols
+
+      formation = []
+      if (formationType === "block" && length === 4) {
+        // 2×2 block
+        const blockCells = [
+          randomCell,
+          randomCell + 1,
+          randomCell + gridCols,
+          randomCell + gridCols + 1,
+        ]
+        // Check if valid 2×2 block (not wrapping rows, all within grid)
+        if (
+          col < gridCols - 1 &&
+          row < gridRows - 1 &&
+          !blockCells.some((c) => usedCells.has(c))
+        ) {
+          formation = blockCells
+        }
+      } else {
+        // Line formation
+        let current = randomCell
+        for (let j = 0; j < length; j++) {
+          if (usedCells.has(current)) break
+          formation.push(current)
+
+          if (isHorizontal) {
+            const nextCol = (current % gridCols) + 1
+            if (nextCol >= gridCols || nextCol === 0) break // Don't wrap rows
+            current = current + 1
+          } else {
+            current = current + gridCols
+            if (current >= gridCols * gridRows) break // Out of bounds
+          }
+        }
+      }
+
+      if (formation.length > 0) {
+        formation.forEach((cell) => {
+          rockFormations.push(cell)
+          usedCells.add(cell)
+        })
+      }
+
+      attempts++
+    }
+  }
+
+  return rockFormations
+}
+
+function isLineOfSightBlocked(
+  fromCell: number,
+  toCell: number,
+  rockFormations: number[],
+  gridCols: number
+): boolean {
+  const rockSet = new Set(rockFormations)
+
+  // Bresenham's line algorithm to check all cells between shooter and target
+  const fromRow = Math.floor(fromCell / gridCols)
+  const fromCol = fromCell % gridCols
+  const toRow = Math.floor(toCell / gridCols)
+  const toCol = toCell % gridCols
+
+  const dx = Math.abs(toCol - fromCol)
+  const dy = Math.abs(toRow - fromRow)
+  const sx = fromCol < toCol ? 1 : -1
+  const sy = fromRow < toRow ? 1 : -1
+
+  let err = dx - dy
+  let x = fromCol
+  let y = fromRow
+
+  while (true) {
+    const currentCell = y * gridCols + x
+
+    // Skip origin and destination cells
+    if (currentCell !== fromCell && currentCell !== toCell) {
+      if (rockSet.has(currentCell)) {
+        return true // Line of sight blocked
+      }
+    }
+
+    if (x === toCol && y === toRow) break
+
+    const err2 = 2 * err
+    if (err2 > -dy) {
+      err -= dy
+      x += sx
+    }
+    if (err2 < dx) {
+      err += dx
+      y += sy
+    }
+  }
+
+  return false // Line of sight clear
+}
+
 function calculateAvailableTargets(
   shooterPlayerId: string,
   allPlayerIds: string[],
@@ -341,6 +465,18 @@ function calculateAvailableTargets(
       }
     }
 
+    // Exclude if line of sight is blocked by rocks
+    if (
+      isLineOfSightBlocked(
+        currentToken.position,
+        opToken.token.position,
+        game.rockFormations,
+        10
+      )
+    ) {
+      return false
+    }
+
     return true
   })
 
@@ -364,11 +500,11 @@ function processHeatManagement(
   allPlayerIds: PlayerId[]
 ): void {
   const messages: string[] = []
-  
+
   for (const playerId of allPlayerIds) {
     const playerUnits = game.playerState[playerId]
     const unitTypes = game.unitTypes[playerId]
-    
+
     // Process Unit 1
     const unit1 = playerUnits.unit1
     const unitType1Name = unitTypes[0].attributes.name
@@ -386,10 +522,12 @@ function processHeatManagement(
         unit1.currentHitPoints -= excessHeat
         unit1.heatLevel = 4
       } else {
-        messages.push(`${unitType1Name} used Heat this turn: Heat level ${unit1.heatLevel}`)
+        messages.push(
+          `${unitType1Name} used Heat this turn: Heat level ${unit1.heatLevel}`
+        )
       }
     }
-    
+
     // Process Unit 2
     const unit2 = playerUnits.unit2
     const unitType2Name = unitTypes[1].attributes.name
@@ -407,11 +545,13 @@ function processHeatManagement(
         unit2.currentHitPoints -= excessHeat
         unit2.heatLevel = 4
       } else {
-        messages.push(`${unitType2Name} used Heat this turn: Heat level ${unit2.heatLevel}`)
+        messages.push(
+          `${unitType2Name} used Heat this turn: Heat level ${unit2.heatLevel}`
+        )
       }
     }
   }
-  
+
   game.heatManagementMessages = messages
 }
 
@@ -456,7 +596,12 @@ function shootAtTarget(
   }
 
   // Apply overheat bonus for short and medium range, or long range if OVL special
-  if ((baseRange === "short" || baseRange === "medium" || (baseRange === "long" && hasOVL)) && overheatUsed > 0) {
+  if (
+    (baseRange === "short" ||
+      baseRange === "medium" ||
+      (baseRange === "long" && hasOVL)) &&
+    overheatUsed > 0
+  ) {
     damage += overheatUsed
   }
 
@@ -511,6 +656,18 @@ function shootAtTarget(
   }
 
   if (damage > 0) {
+    // Check if line of sight is blocked by rocks
+    if (
+      isLineOfSightBlocked(
+        currentToken.position,
+        opponentToken.position,
+        game.rockFormations,
+        10 // gridCols
+      )
+    ) {
+      throw Rune.invalidAction()
+    }
+
     // Pilot dice mechanics
     const pilotDie = Math.floor(Math.random() * 6) + 1 // Roll 1D6 for pilot
     const rangeModifier = getRangeModifier(distance)
@@ -773,7 +930,22 @@ Rune.initLogic({
       },
       unitTypes,
       availableUnits: [LCST, WSP, PMP, ARC, BHK],
-      treeCells: generateTreeCells(10, [0, 1, 10, 11, 138, 139, 148, 149], 15),
+      ...(() => {
+        const generatedTreeCells = generateTreeCells(
+          10,
+          [0, 1, 10, 11, 138, 139, 148, 149],
+          15
+        )
+        return {
+          treeCells: generatedTreeCells,
+          rockFormations: generateRockFormations(
+            10,
+            15,
+            [0, 1, 10, 11, 138, 139, 148, 149],
+            generatedTreeCells
+          ),
+        }
+      })(),
       currentPhase: "deployment",
       currentTurn: "p1_unit1",
       turnNumber: 1,
@@ -1029,6 +1201,11 @@ Rune.initLogic({
             throw Rune.invalidAction()
           }
         }
+      }
+
+      // Check if target is a rock (rocks are impassable)
+      if (game.rockFormations.includes(targetCellIndex)) {
+        throw Rune.invalidAction()
       }
 
       // Check move cost (trees cost 2 moves, normal cells cost 1)

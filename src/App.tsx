@@ -298,9 +298,13 @@ function App() {
                 ))}
               </p>
               <p style={{ color: "gold" }}>
-                {Rune.getPlayerInfo(
-                  game.tacticWinner === playerIds[0] ? playerIds[1] : playerIds[0]
-                ).displayName}{" "}
+                {
+                  Rune.getPlayerInfo(
+                    game.tacticWinner === playerIds[0]
+                      ? playerIds[1]
+                      : playerIds[0]
+                  ).displayName
+                }{" "}
                 lost the tactics phase and will move and shoot first this turn.
               </p>
             </div>
@@ -367,8 +371,12 @@ function App() {
                               const maxOverheat =
                                 shooterUnitType?.attributes.overheat || 0
                               const hasOVL =
-                                shooterUnitType?.attributes.special.includes("OVL") || false
-                              const canUseOverheat = isShortOrMedium || (target.distance > 5 && hasOVL)
+                                shooterUnitType?.attributes.special.includes(
+                                  "OVL"
+                                ) || false
+                              const canUseOverheat =
+                                isShortOrMedium ||
+                                (target.distance > 5 && hasOVL)
 
                               return (
                                 <div key={target.unitKey}>
@@ -436,8 +444,11 @@ function App() {
                         {(() => {
                           // Get current shooter's heat level
                           const currentShooter = game.currentShootingUnit
-                          const isShooterUnit1 = currentShooter?.endsWith("_unit1")
-                          const shooterPlayerId = currentShooter?.startsWith("p1")
+                          const isShooterUnit1 =
+                            currentShooter?.endsWith("_unit1")
+                          const shooterPlayerId = currentShooter?.startsWith(
+                            "p1"
+                          )
                             ? playerIds[0]
                             : playerIds[1]
                           const shooterState = game.playerState[shooterPlayerId]
@@ -503,7 +514,7 @@ function App() {
           <p style={{ fontWeight: "bold" }}>
             <strong>Shooting Phase Complete</strong>
           </p>
-          {game.lastCombatMessage && (
+          {game.lastCombatMessage &&
             (() => {
               const msg = game.lastCombatMessage
               return (
@@ -524,8 +535,7 @@ function App() {
                   </p>
                 </div>
               )
-            })()
-          )}
+            })()}
           <p style={{ fontWeight: "bold" }}>
             <strong>Destroyed Units:</strong>
           </p>
@@ -535,12 +545,16 @@ function App() {
               playerIds.forEach((playerId) => {
                 if (playerState[playerId].unit1.isDestroyed) {
                   destroyedUnits.push(
-                    formatUnitDisplay(`${playerId === playerIds[0] ? "p1" : "p2"}_unit1`)
+                    formatUnitDisplay(
+                      `${playerId === playerIds[0] ? "p1" : "p2"}_unit1`
+                    )
                   )
                 }
                 if (playerState[playerId].unit2.isDestroyed) {
                   destroyedUnits.push(
-                    formatUnitDisplay(`${playerId === playerIds[0] ? "p1" : "p2"}_unit2`)
+                    formatUnitDisplay(
+                      `${playerId === playerIds[0] ? "p1" : "p2"}_unit2`
+                    )
                   )
                 }
               })
@@ -553,9 +567,7 @@ function App() {
                   ))}
                 </ul>
               ) : (
-                <p style={{ fontStyle: "italic" }}>
-                  No units destroyed
-                </p>
+                <p style={{ fontStyle: "italic" }}>No units destroyed</p>
               )
             })()}
           </div>
@@ -582,18 +594,19 @@ function App() {
           <p style={{ fontWeight: "bold" }}>
             <strong>Heat Management Phase</strong>
           </p>
-          {game.heatManagementMessages && game.heatManagementMessages.length > 0 && (
-            <div>
-              <p style={{ fontWeight: "bold" }}>
-                <strong>Heat Status:</strong>
-              </p>
-              <ul style={{ listStyle: "disc", padding: "0 0 0 1.5em" }}>
-                {game.heatManagementMessages.map((msg, idx) => (
-                  <li key={idx}>{msg}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {game.heatManagementMessages &&
+            game.heatManagementMessages.length > 0 && (
+              <div>
+                <p style={{ fontWeight: "bold" }}>
+                  <strong>Heat Status:</strong>
+                </p>
+                <ul style={{ listStyle: "disc", padding: "0 0 0 1.5em" }}>
+                  {game.heatManagementMessages.map((msg, idx) => (
+                    <li key={idx}>{msg}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           <p style={{ fontWeight: "bold" }}>
             <strong>Players ready to proceed:</strong>
           </p>
@@ -898,12 +911,14 @@ export function Board({ yourPlayerId, game }: BoardProps) {
         }
 
         const isTree = game.treeCells.includes(index)
+        const isRock = game.rockFormations.includes(index)
 
         if (tokensOnCell.length > 0) {
           // Render tokens on this cell
           return (
             <Container key={index} x={x * cellWidth} y={y * cellHeight}>
               {isTree && <Tree />}
+              {isRock && <Rock />}
               {tokensOnCell.map((token, i) => {
                 const playerIndex = playerIds.indexOf(token.playerId)
                 const tokenState =
@@ -1028,6 +1043,10 @@ export function Board({ yourPlayerId, game }: BoardProps) {
                       isActive={isActive}
                       recentHit={tokenState.recentHit}
                       noShoot={isNoShoot}
+                      unitSize={
+                        game.unitTypes[token.playerId][token.unitIndex - 1]
+                          .attributes.size
+                      }
                     />
                   </Container>
                 )
@@ -1052,6 +1071,7 @@ export function Board({ yourPlayerId, game }: BoardProps) {
         return (
           <Container key={index} x={x * cellWidth} y={y * cellHeight}>
             {isTree && <Tree />}
+            {isRock && <Rock />}
             <EmptySpace
               canMove={canMove}
               rangeColor={rangeColor}
@@ -1100,6 +1120,7 @@ type PlayerPositionProps = {
   isActive?: boolean
   recentHit?: "armor" | "hp"
   noShoot?: boolean
+  unitSize?: number
 }
 
 function PlayerPosition({
@@ -1111,15 +1132,21 @@ function PlayerPosition({
   isActive = false,
   recentHit,
   noShoot = false,
+  unitSize = 2,
 }: PlayerPositionProps) {
   const app = useApp()
   const spriteRef = useRef<PixiRef<typeof Sprite>>(null)
   const gridSize = 10
   const width = app.view.width / devicePixelRatio / gridSize
 
+  // Calculate target size percentage based on unit size (1-4)
+  // Size 1 = 40%, Size 4 = 85%, linear interpolation for sizes 2-3
+  const targetPercentage = 0.4 + ((unitSize - 1) * 0.45) / 3
+  const targetSize = width * targetPercentage
+
   useTick((delta) => {
     if (spriteRef.current) {
-      if (spriteRef.current.width < width * 0.5) {
+      if (spriteRef.current.width < targetSize) {
         spriteRef.current.width += delta * 5
         spriteRef.current.height += delta * 5
       }
@@ -1336,6 +1363,42 @@ function Tree() {
         g.beginFill(0x8b4513)
         g.drawRect(width / 2 - 3, width * 0.65, 6, width / 4)
         g.endFill()
+      }}
+    />
+  )
+}
+
+function Rock() {
+  const app = useApp()
+  const gridSize = 10
+  const width = app.view.width / devicePixelRatio / gridSize
+
+  return (
+    <Graphics
+      draw={(g) => {
+        // Draw rock as gray/brown irregular polygon
+        g.beginFill(0x8b7355)
+        // Draw irregular rock shape
+        g.moveTo(width * 0.2, width * 0.3)
+        g.lineTo(width * 0.5, width * 0.1)
+        g.lineTo(width * 0.8, width * 0.25)
+        g.lineTo(width * 0.85, width * 0.6)
+        g.lineTo(width * 0.65, width * 0.85)
+        g.lineTo(width * 0.3, width * 0.8)
+        g.lineTo(width * 0.15, width * 0.55)
+        g.closePath()
+        g.endFill()
+
+        // Draw rock outline for definition
+        g.lineStyle(2, 0x5a4a3a)
+        g.moveTo(width * 0.2, width * 0.3)
+        g.lineTo(width * 0.5, width * 0.1)
+        g.lineTo(width * 0.8, width * 0.25)
+        g.lineTo(width * 0.85, width * 0.6)
+        g.lineTo(width * 0.65, width * 0.85)
+        g.lineTo(width * 0.3, width * 0.8)
+        g.lineTo(width * 0.15, width * 0.55)
+        g.closePath()
       }}
     />
   )
