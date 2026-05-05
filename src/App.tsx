@@ -307,6 +307,27 @@ function App() {
                 }{" "}
                 lost the tactics phase and will move and shoot first this turn.
               </p>
+              <p style={{ fontSize: "0.9em", marginTop: "10px" }}>
+                <strong>Active Victory Conditions:</strong>
+              </p>
+              <ul style={{ fontSize: "0.85em", margin: "5px 0 0 20px" }}>
+                {game.assassinationEnabled && game.assassinationTarget && (
+                  <li style={{ color: "purple", fontWeight: "bold" }}>
+                    💀 Assassination: Destroy{" "}
+                    {
+                      Rune.getPlayerInfo(game.assassinationTarget.playerId)
+                        .displayName
+                    }
+                    &apos;s{" "}
+                    {game.assassinationTarget.unitIndex === 1
+                      ? "Unit 1"
+                      : "Unit 2"}
+                  </li>
+                )}
+                <li>🎪 Corner Capture - Reach opponent&apos;s corner</li>
+                <li>⚔️ Elimination - Destroy both opponent units</li>
+                <li>⏱️ Turn Limit - Survive 12 turns for a draw</li>
+              </ul>
             </div>
           )}
           <p>Movement Phase</p>
