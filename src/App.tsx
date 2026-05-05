@@ -12,6 +12,10 @@ import { useEffect, useRef, useState } from "react"
 import { PlayerId } from "rune-sdk"
 
 import selectSoundAudio from "./assets/select.wav"
+import laserSoundAudio from "./assets/laser.mp3"
+import lrmSoundAudio from "./assets/lrm.mp3"
+import ppcSoundAudio from "./assets/ppc.wav"
+import ac5SoundAudio from "./assets/ac5.mp3"
 import locustBlue from "./assets/Locust LCT-3M_BLUE.png"
 import locustGreen from "./assets/Locust LCT-3M_GREEN.png"
 import waspBlue from "./assets/Wasp WSP-3W_BLUE.png"
@@ -28,6 +32,12 @@ import noShootIcon from "./assets/NO_SHOOT.png"
 import { GameState, Orientation, MAX_TURNS } from "./logic.ts"
 
 const selectSound = new Audio(selectSoundAudio)
+const shootSounds = {
+  laser: new Audio(laserSoundAudio),
+  lrm: new Audio(lrmSoundAudio),
+  ppc: new Audio(ppcSoundAudio),
+  ac5: new Audio(ac5SoundAudio),
+}
 
 function App() {
   const [game, setGame] = useState<GameState>()
@@ -46,6 +56,24 @@ function App() {
           selectSound.play().catch(() => {
             // Silently ignore audio playback errors
           })
+        }
+
+        if (action && action.name === "shootTarget") {
+          // Get the shooting unit and play appropriate sound
+          if (game.currentShootingUnit) {
+            const isUnit1 = game.currentShootingUnit.endsWith("_unit1")
+            const playerIdFromUnit = game.currentShootingUnit.startsWith("p1")
+              ? game.playerIds[0]
+              : game.playerIds[1]
+            const unitIndex = isUnit1 ? 0 : 1
+            const shooterProfile =
+              game.unitTypes[playerIdFromUnit][unitIndex].attributes
+                .shootProfile
+
+            shootSounds[shooterProfile].play().catch(() => {
+              // Silently ignore audio playback errors
+            })
+          }
         }
       },
     })
@@ -310,24 +338,38 @@ function App() {
               <p style={{ fontSize: "0.9em", marginTop: "10px" }}>
                 <strong>Active Victory Conditions:</strong>
               </p>
-              <ul style={{ fontSize: "0.85em", margin: "5px 0 0 20px" }}>
+              <div style={{ fontSize: "0.85em", margin: "0 0 0 0" }}>
                 {game.assassinationEnabled && game.assassinationTarget && (
-                  <li style={{ color: "purple", fontWeight: "bold" }}>
+                  <p
+                    style={{
+                      color: "purple",
+                      fontWeight: "bold",
+                      margin: "2px 0",
+                    }}
+                  >
                     💀 Assassination: Destroy{" "}
                     {
                       Rune.getPlayerInfo(game.assassinationTarget.playerId)
                         .displayName
                     }
                     &apos;s{" "}
-                    {game.assassinationTarget.unitIndex === 1
-                      ? "Unit 1"
-                      : "Unit 2"}
-                  </li>
+                    {
+                      game.unitTypes[game.assassinationTarget.playerId][
+                        game.assassinationTarget.unitIndex - 1
+                      ].name
+                    }
+                  </p>
                 )}
-                <li>🎪 Corner Capture - Reach opponent&apos;s corner</li>
-                <li>⚔️ Elimination - Destroy both opponent units</li>
-                <li>⏱️ Turn Limit - Survive 12 turns for a draw</li>
-              </ul>
+                <p style={{ margin: "2px 0" }}>
+                  🎪 Corner Capture - Reach opponent&apos;s corner
+                </p>
+                <p style={{ margin: "2px 0" }}>
+                  ⚔️ Elimination - Destroy both opponent units
+                </p>
+                <p style={{ margin: "2px 0" }}>
+                  ⏱️ Turn Limit - Survive 12 turns for a draw
+                </p>
+              </div>
             </div>
           )}
           <p>Movement Phase</p>

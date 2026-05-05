@@ -24,6 +24,7 @@ export interface UnitAttributes {
     | "juggernaut"
     | "missile boat"
   overheat: number
+  shootProfile: "laser" | "lrm" | "ppc" | "ac5"
 }
 
 export type Orientation =
@@ -840,6 +841,7 @@ Rune.initLogic({
         special: ["AMS", "CASE"],
         role: "scout",
         overheat: 0,
+        shootProfile: "laser",
       },
     }
 
@@ -861,6 +863,7 @@ Rune.initLogic({
         special: ["ENE"],
         role: "scout",
         overheat: 0,
+        shootProfile: "laser",
       },
     }
 
@@ -882,6 +885,7 @@ Rune.initLogic({
         special: ["ENE", "OMNI", "OVL"],
         role: "sniper",
         overheat: 1,
+        shootProfile: "ppc",
       },
     }
 
@@ -903,6 +907,7 @@ Rune.initLogic({
         special: ["CASE", "IF1", "OVL"],
         role: "missile boat",
         overheat: 1,
+        shootProfile: "lrm",
       },
     }
 
@@ -924,6 +929,7 @@ Rune.initLogic({
         special: ["ENE", "OMNI"],
         role: "skirmisher",
         overheat: 4,
+        shootProfile: "ac5",
       },
     }
 
