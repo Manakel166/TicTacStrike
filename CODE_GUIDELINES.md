@@ -430,6 +430,99 @@ onChange: ({ yourPlayerId, players, allPlayerIds }) => {
 
 ---
 
+## 3.7 UI-Logic Synchronization and Message Accuracy
+
+### Critical Rule: UI Messages Must Match Game Logic
+
+**Every game mechanic implemented in `logic.ts` MUST be displayed in the UI (`App.tsx`) with an accurate message that reflects the actual game state.**
+
+This prevents misleading messages that contradict the actual victory conditions or game mechanics.
+
+### Pattern: Track New Game State → Display It
+
+When adding new logic to `logic.ts`:
+
+1. **Define new GameState fields** to track the mechanic
+2. **Implement the logic** that modifies these fields
+3. **Display the state in App.tsx** with accurate conditional messages
+4. **Verify the message matches the actual state** being checked in logic
+
+### Example: Assassination Victory Condition
+
+**✅ CORRECT Implementation:**
+
+```typescript
+// logic.ts: Define assassination tracking
+interface GameState {
+  assassinationEnabled?: boolean
+  assassinationTarget?: { playerId: PlayerId; unitIndex: 1 | 2 }
+  victoryConditionsMet?: {
+    assassinationTargetKilled?: boolean  // ← New victory condition
+    // ... other conditions
+  }
+}
+
+// logic.ts: Set assassination in confirmDeployment
+const assassinationCheck = determineAssassinationTarget(allPlayerIds, game)
+game.assassinationEnabled = assassinationCheck.enabled
+game.assassinationTarget = assassinationCheck.target
+
+// logic.ts: Check assassination in checkVictory (HIGHEST PRIORITY)
+if (conditions.assassinationTargetKilled) {
+  Rune.gameOver({ ... })  // Victory triggered
+  return
+}
+
+// App.tsx: Display the assassination state with matching message
+{game.victoryConditionsMet?.assassinationTargetKilled && (
+  <p style={{ color: "purple" }}>
+    💀 Assassination target eliminated! Victory!
+  </p>
+)}
+
+// App.tsx: Include assassination in "no victory" check
+{!game.victoryConditionsMet.assassinationTargetKilled &&
+  !game.victoryConditionsMet.p1InCorner &&
+  // ... other conditions ...
+  && <p>No victory condition met...</p>
+}
+```
+
+**❌ INCORRECT (What Went Wrong):**
+
+```typescript
+// ❌ Logic implemented but NOT displayed in UI
+// logic.ts correctly checks assassination and triggers gameOver
+// BUT App.tsx only displays messages for corner/elimination/turnLimit
+// Result: Player sees "No victory condition met" even though assassination triggered gameOver
+
+{game.victoryConditionsMet.p1InCorner && <p>Corner victory!</p>}
+{game.victoryConditionsMet.p1AllDead && <p>Elimination victory!</p>}
+{game.victoryConditionsMet.turnLimitReached && <p>Turn limit!</p>}
+{!game.victoryConditionsMet.p1InCorner &&
+  !game.victoryConditionsMet.p1AllDead &&
+  !game.victoryConditionsMet.turnLimitReached && (
+    <p>No victory condition met...</p>  // ❌ Wrong! Assassination not checked!
+  )
+}
+```
+
+### Checklist for New Game Mechanics
+
+When implementing any new game mechanic:
+
+- [ ] Add GameState fields to track the mechanic state
+- [ ] Implement logic in appropriate action handlers
+- [ ] Add victory/condition checks if applicable
+- [ ] Add UI display logic in App.tsx for that state
+- [ ] Add messages that accurately reflect the state
+- [ ] Include the new condition in all "no victory" or "no condition" checks
+- [ ] Test that UI messages match actual game behavior
+
+This ensures the UI always provides accurate feedback to the player about what's happening in the game.
+
+---
+
 ## 4. Game Logic Advanced Topics
 
 ### 4.1 Deterministic Code Requirements

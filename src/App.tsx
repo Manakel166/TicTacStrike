@@ -630,6 +630,11 @@ function App() {
           <p>Checking for victory conditions...</p>
           {game.victoryConditionsMet && (
             <div>
+              {game.victoryConditionsMet.assassinationTargetKilled && (
+                <p style={{ color: "purple" }}>
+                  💀 Assassination target eliminated! Victory!
+                </p>
+              )}
               {game.victoryConditionsMet.p1InCorner && (
                 <p style={{ color: "gold" }}>
                   ✓ {Rune.getPlayerInfo(playerIds[0]).displayName}
@@ -659,7 +664,8 @@ function App() {
                   ⚠ Maximum turn limit (8 turns) reached - Draw!
                 </p>
               )}
-              {!game.victoryConditionsMet.p1InCorner &&
+              {!game.victoryConditionsMet.assassinationTargetKilled &&
+                !game.victoryConditionsMet.p1InCorner &&
                 !game.victoryConditionsMet.p2InCorner &&
                 !game.victoryConditionsMet.p1AllDead &&
                 !game.victoryConditionsMet.p2AllDead &&

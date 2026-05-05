@@ -318,23 +318,32 @@ Locust HP: 2 → 2-0 = 2 (no HP damage this shot)
 
 **Victory Conditions (Checked in Priority Order):**
 
-**1. Corner Reach Victory (Highest Priority)**
+**1. Assassination Victory (Highest Priority)**
+- **Triggered at:** End of Deployment Phase if roster power differential > 30%
+- **Condition:** If one player's roster has total tactical value >30% higher than opponent's roster
+  - Example: Player 1 roster = 100 points, Player 2 roster = 60 points → (100-60)/60 = 66.7% > 30% ✓
+- **Target Selection:** The unit with highest tactical value in the more powerful roster becomes assassination target
+- **Victory:** Opponent wins immediately if assassination target unit is destroyed
+- **Highest Priority:** Supercedes corner and elimination victories
+
+**2. Corner Reach Victory**
 - **Player 1 Wins if:** Any P1 unit occupies bottom-right corner cells (138, 139, 148, 149)
 - **Player 2 Wins if:** Any P2 unit occupies top-left corner cells (0, 1, 10, 11)
 
-**2. Elimiation Victory**
+**3. Elimination Victory**
 - **Player 1 Wins if:** Both P2 units destroyed (all HP ≤ 0)
 - **Player 2 Wins if:** Both P1 units destroyed (all HP ≤ 0)
 
-**3. Turn Limit (Lowest Priority)**
+**4. Turn Limit (Lowest Priority)**
 - **Tie if:** Turn count reaches MAX_TURNS (12)
 - Both players level the field after 12 turns
 
 **Victory Check Process:**
-1. Check corner reach → game over if met
-2. Check unit destruction → game over if met
-3. Check turn limit → game over if met
-4. No victory → advance turnNumber, reset phase to Tactics, begin new cycle
+1. Check assassination target destruction → game over if assassination enabled and target destroyed
+2. Check corner reach → game over if met
+3. Check unit destruction → game over if met
+4. Check turn limit → game over if met
+5. No victory → advance turnNumber, reset phase to Tactics, begin new cycle
 
 **Rune Game Over Call:**
 ```typescript
@@ -465,24 +474,37 @@ Turn N:
 
 ## 7. Victory Paths
 
-### Path 1: Corner Capture (FASTEST)
+### Path 1: Assassination (INSTANT)
+**Objective:** Destroy the designated high-value target unit
+
+- **Trigger:** At deployment end, if one roster is >30% more powerful than opponent's roster
+- **Target:** Highest tactical value unit of the stronger roster
+- **Example:** Archer (value 37) + Black Hawk (value 41) vs Locust (value 20) + Locust (value 20)
+  - Strong roster: 37 + 41 = 78 points
+  - Weak roster: 20 + 20 = 40 points
+  - Disparity: (78-40)/40 = 95% > 30% ✓ → Assassination enabled
+  - Target: Black Hawk (41 > 37)
+- **Reward:** Opponent wins immediately if target destroyed
+- **Strategy:** Try to keep assassination target away from combat, or focus all firepower if you're the underdog
+
+### Path 2: Corner Capture (FASTEST)
 **Objective:** Reach opponent's corner with any unit
 
 - **Easiest for:** Scout units (Locust, Wasp) with high speed
 - **Risk:** Traveling exposed across battlefield
-- **Reward:** Guaranteed win if any unit reaches corner
+- **Reward:** Guaranteed win if any unit reaches corner (unless assassination target destruction happens first)
 
-### Path 2: Combat Elimination (TACTICAL)
+### Path 3: Combat Elimination (TACTICAL)
 **Objective:** Destroy both opponent units
 
 - **Requires:** Consistent shooting accuracy
 - **Challenge:** Armor soak and evasion mechanics
-- **Reward:** Guarantees victory
+- **Reward:** Guarantees victory (third in priority after assassination and corner)
 
-### Path 3: Turn Limit (DEFAULT)
+### Path 4: Turn Limit (DEFAULT)
 **Objective:** Survive 12 turns without victory
 
-- **Occurs if:** Neither path is achieved
+- **Occurs if:** Neither assassination, corner, nor elimination achieved
 - **Result:** Automatic tie
 - **Strategy:** Defensive positioning, damage mitigation
 

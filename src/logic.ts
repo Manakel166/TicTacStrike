@@ -122,8 +122,11 @@ export interface GameState {
     p1AllDead: boolean
     p2AllDead: boolean
     turnLimitReached: boolean
+    assassinationTargetKilled?: boolean
   }
   victoryCheckConfirmed?: { [playerId: string]: boolean }
+  assassinationEnabled?: boolean // assassination victory condition active
+  assassinationTarget?: { playerId: PlayerId; unitIndex: 1 | 2 } // target unit for assassination
   deploymentRoster?: { [playerId: string]: string[] } // array of unit type names selected by each player
   deploymentConfirmed?: { [playerId: string]: boolean }
   heatManagementMessages?: string[] // messages from heat management process
@@ -368,6 +371,47 @@ function isLineOfSightBlocked(
   }
 
   return false // Line of sight clear
+}
+
+function determineAssassinationTarget(
+  allPlayerIds: PlayerId[],
+  game: GameState
+): { enabled: boolean; target?: { playerId: PlayerId; unitIndex: 1 | 2 } } {
+  // Calculate tactical values for each player
+  const p1TacticalValue =
+    game.unitTypes[allPlayerIds[0]][0].attributes.tacticalValue +
+    game.unitTypes[allPlayerIds[0]][1].attributes.tacticalValue
+  const p2TacticalValue =
+    game.unitTypes[allPlayerIds[1]][0].attributes.tacticalValue +
+    game.unitTypes[allPlayerIds[1]][1].attributes.tacticalValue
+
+  const stronger = Math.max(p1TacticalValue, p2TacticalValue)
+  const weaker = Math.min(p1TacticalValue, p2TacticalValue)
+
+  // Check if difference is > 30%
+  if ((stronger - weaker) / weaker > 0.3) {
+    // Find which player has the stronger roster
+    const strongerPlayerId =
+      p1TacticalValue > p2TacticalValue ? allPlayerIds[0] : allPlayerIds[1]
+
+    // Get the stronger unit of the stronger player
+    const unit0Value =
+      game.unitTypes[strongerPlayerId][0].attributes.tacticalValue
+    const unit1Value =
+      game.unitTypes[strongerPlayerId][1].attributes.tacticalValue
+
+    const targetUnitIndex = unit0Value >= unit1Value ? 1 : 2
+
+    return {
+      enabled: true,
+      target: {
+        playerId: strongerPlayerId,
+        unitIndex: targetUnitIndex as 1 | 2,
+      },
+    }
+  }
+
+  return { enabled: false }
 }
 
 function calculateAvailableTargets(
@@ -1098,6 +1142,14 @@ Rune.initLogic({
       game.tacticPhaseRolls = {}
       game.deploymentRoster = {}
       game.deploymentConfirmed = {}
+
+      // Check for assassination victory condition
+      const assassinationCheck = determineAssassinationTarget(
+        allPlayerIds,
+        game
+      )
+      game.assassinationEnabled = assassinationCheck.enabled
+      game.assassinationTarget = assassinationCheck.target
     },
     rollTactics: (roll, { game, playerId, allPlayerIds }) => {
       // Store the roll for this player
@@ -1793,12 +1845,25 @@ Rune.initLogic({
       const p2AllDead = p2State.unit1.isDestroyed && p2State.unit2.isDestroyed
       const turnLimitReached = game.turnNumber > MAX_TURNS
 
+      // Check assassination target death
+      let assassinationTargetKilled = false
+      if (game.assassinationEnabled && game.assassinationTarget) {
+        const targetUnit =
+          game.playerState[game.assassinationTarget.playerId][
+            `unit${game.assassinationTarget.unitIndex}`
+          ]
+        if (targetUnit.isDestroyed) {
+          assassinationTargetKilled = true
+        }
+      }
+
       game.victoryConditionsMet = {
         p1InCorner,
         p2InCorner,
         p1AllDead,
         p2AllDead,
         turnLimitReached,
+        assassinationTargetKilled,
       }
     },
     checkVictory: (_, { game, playerId, allPlayerIds }) => {
@@ -1827,6 +1892,22 @@ Rune.initLogic({
       }
 
       const conditions = game.victoryConditionsMet
+
+      // Check assassination victory first (highest priority)
+      if (conditions.assassinationTargetKilled) {
+        const assassinatedPlayerId = game.assassinationTarget!.playerId
+        const assassinatedPlayerIndex =
+          allPlayerIds.indexOf(assassinatedPlayerId)
+        const winnerPlayerId = assassinatedPlayerIndex === 0 ? 1 : 0
+
+        Rune.gameOver({
+          players: {
+            [allPlayerIds[winnerPlayerId]]: "WON",
+            [allPlayerIds[assassinatedPlayerIndex]]: "LOST",
+          },
+        })
+        return
+      }
 
       // Check in order: corner reach > all units destroyed > turn limit
       if (conditions.p1InCorner) {
